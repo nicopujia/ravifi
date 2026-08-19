@@ -20,6 +20,17 @@ http://ravifi.pujia.ar {
 https://ravifi.pujia.ar {
 	tls /etc/letsencrypt/live/ravifi.pujia.ar/fullchain.pem /etc/letsencrypt/live/ravifi.pujia.ar/privkey.pem
 
+	# The ACME challenge has to be answered HERE, not only in the http:// block. Caddy orders the
+	# `redir` directive before `handle`, so the plaintext block redirects the challenge to HTTPS
+	# before its acme_challenge handler ever runs, and Let's Encrypt follows the redirect. Without
+	# this handler the request would fall through to the reverse proxy and the app would answer
+	# with the SPA shell (or a 502 when it is down), failing every renewal 60 days from now —
+	# quietly, since nothing else breaks until the certificate actually expires.
+	handle /.well-known/acme-challenge/* {
+		root * /var/www/letsencrypt
+		file_server
+	}
+
 	# ravifi.pujia.ar is proxied through Cloudflare, so the socket peer is always a Cloudflare
 	# edge address and Caddy's own X-Forwarded-For would make every request look like one client.
 	# Rate limits in .jri/specs/architecture/10-security-and-privacy.md are per-IP, so the real
