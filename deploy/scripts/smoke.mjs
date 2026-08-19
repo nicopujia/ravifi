@@ -30,6 +30,23 @@ let passed = 0;
 let failed = 0;
 const failures = [];
 
+/**
+ * The file names in a ZIP's central directory.
+ *
+ * Walks the central file headers (signature 0x02014b50) rather than the local ones, because the
+ * central directory is the authoritative index — a local header can exist for an entry the
+ * directory does not list.
+ */
+function zipEntryNames(buffer) {
+  const names = [];
+  for (let i = 0; i + 46 <= buffer.length; i += 1) {
+    if (buffer.readUInt32LE(i) !== 0x02014b50) continue;
+    const nameLength = buffer.readUInt16LE(i + 28);
+    names.push(buffer.subarray(i + 46, i + 46 + nameLength).toString('utf8'));
+  }
+  return names;
+}
+
 function ok(name, detail = '') {
   passed += 1;
   console.log(`  ✓ ${name}${detail ? ` — ${detail}` : ''}`);
@@ -417,7 +434,16 @@ async function main() {
   );
   const archive = Buffer.from(await exported.arrayBuffer());
   check('export is a ZIP', archive.subarray(0, 2).toString() === 'PK', archive.subarray(0, 4).toString('hex'));
-  check('export is non-trivial in size', archive.length > 10_000, `${archive.length} bytes`);
+  // Size is not the property that matters — a solid-colour test photo compresses to almost
+  // nothing, so a byte threshold fails on a perfectly correct archive. What matters is that the
+  // archive CONTAINS what it should, so read the entry names out of the central directory.
+  const entryNames = zipEntryNames(archive);
+  check('export holds snapshots.csv', entryNames.includes('snapshots.csv'), entryNames.join(', '));
+  check(
+    'export holds one photo per snapshot that had one',
+    entryNames.filter((n) => n.startsWith('photos/')).length === 3,
+    entryNames.filter((n) => n.startsWith('photos/')).join(', ') || 'none',
+  );
 
   // Import it into a fresh account with no project — the round-trip requirement.
   const jar2 = new Jar();
