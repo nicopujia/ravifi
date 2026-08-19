@@ -2,17 +2,23 @@
   "name": "ravifi",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["shared", "server", "client"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "npm run dev --workspaces --if-present",
     "build": "npm run build -w @ravifi/shared && npm run build -w @ravifi/client && npm run build -w @ravifi/server",
     "start": "node server/dist/index.js",
-    "test": "vitest run --project shared --project server",
-    "test:watch": "vitest --project shared --project server",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p shared/tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p client/tsconfig.json",
+    "typecheck": "npm run build -w @ravifi/shared && tsc --noEmit -p shared/tsconfig.test.json && tsc --noEmit -p server/tsconfig.test.json && tsc --noEmit -p client/tsconfig.json",
     "migrate": "node server/dist/migrate.js",
     "admin": "node server/dist/admin.js"
   },
