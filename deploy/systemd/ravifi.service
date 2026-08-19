@@ -1,0 +1,27 @@
+# systemd *user* service (see deploy/scripts/install-systemd.sh; needs `loginctl enable-linger nico`).
+#
+# One instance, always. .jri/specs/architecture/00-overview.md fixes a single writer for the
+# SQLite file and a single owner of the reminder scheduler, so this unit must never be templated,
+# scaled, or run alongside a second copy.
+[Unit]
+Description=Ravifi
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/nico/ravifi/current
+EnvironmentFile=/home/nico/ravifi/env
+ExecStart=/usr/bin/node server/dist/index.js
+Restart=always
+RestartSec=2
+# Matches the graceful shutdown budget in architecture/05: stop accepting connections, drain
+# in-flight requests (10s cap), stop jobs, checkpoint and close the database.
+TimeoutStopSec=30
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ravifi
+
+[Install]
+WantedBy=default.target

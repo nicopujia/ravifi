@@ -1,0 +1,10 @@
+[Unit]
+Description=Ravifi backup (SQLite + photos + env)
+
+[Service]
+Type=oneshot
+EnvironmentFile=/home/nico/ravifi/env
+ExecStart=/home/nico/ravifi/current/deploy/scripts/backup.sh
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ravifi-backup
