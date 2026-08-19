@@ -1,0 +1,216 @@
+id: t1
+name: Ravifi
+summary: Ravifi is a defined multi-user, mobile-friendly PWA at ravifi.pujia.ar for occasional photo-led fitness progress snapshots. It uses isolated server-side SQLite/photo storage on nico@pujia, one custom project per verified account, every-50-day push reminders, timeline/compare/charts, CSV/ZIP portability, optional link-public profiles, and quiet system-themed design. Behavior is fully specified; ready for Ralph.
+status: open
+notes:
+  n1: The user pointed JRI at the archived local project `/Users/nicopujia/Desktop/-archive-/ravifi`, a Flutter app named Ravifi (from “Rastreador Visual de Físico”), version 0.1.0, GitHub origin https://github.com/nicopujia/ravifi.git, Android application ID com.nicolaspujia.ravifi.
+  n2: 'Ravifi was meant as a simple physical-progress tracker: periodic snapshots of body appearance, strength, and cardio — not workout programming or calorie tracking — so someone pursuing a fitness or body-composition goal would not need separate spreadsheets, photo galleries, and specialized records.'
+  n3: The implemented prototype already has a home dashboard of logs plus a weight-over-time chart, add/edit/delete log entries (date, weight, height, squat, pull-up, bench, deadlift, running distance and time, camera or gallery photo), local photo storage (JPEG quality 50 under app cache, filename = log id), SQLite/Brick offline-first persistence, and anonymous Supabase sync. Photo upload to Supabase is a TODO. Settings is a placeholder.
+  n4: The original README also planned goals, before/after photo comparison, broader charts, AI insights, sharing, and import/export. Those were not implemented. The project was abandoned because the author decided spreadsheets already solved the problem well enough and did not want to go deeper into Flutter.
+  n5: The project to build is a neat remake of Ravifi’s idea (periodic snapshots of appearance, strength, and cardio for a fitness or body-composition goal), not a continuation of the Flutter/Supabase prototype.
+  n6: Ravifi is a mobile-friendly installable PWA, not an iOS-native app. It is hosted at https://ravifi.pujia.ar so the user does not need to manage app installation or on-device data.
+  n7: 'Ravifi is now a multi-user hosted service rather than local-only: each user’s app data is persisted server-side, with SQLite on the server reached through the user’s SSH alias `nico@pujia`.'
+  n8: '“Neat” is an explicit design goal meaning a quiet, photo-led, low-thought journal: short logging ritual, restrained presentation, and immediately visible progress without configuration.'
+  n9: 'Motive: the user is about to start The 1000-Day Project (Day 1 = 2026-08-24 in San Francisco through Day 1000 = 2029-05-20). Ravifi is meant as super-easy, occasional, low-thought, visual tracking of what matters most for that project — a mix of: logging should be a short ritual, photos should sit with the numbers, and progress should be visible without building charts. It is not a replacement for the project’s daily four-pillar square (6:00 AM wake, 30–45 min exercise, 3–4 natural meals, 30 min reading).'
+  n10: 'The 1000-Day Project’s fitness trajectory (context for what Ravifi should make visible): Day 1 baseline age 19, 174 cm, 66 kg, ~10–12% BF, 6–7 chest-to-bar pull-ups, occasional barely-achieved muscle-up, 15–20 pistol squats/leg; intended if adherent + surplus + overload: ~76–80 kg, broader V-taper, multiple clean muscle-ups, BF maybe ~13–15%. Halfway reality check ~Nov 2027; end May 2029. Training is calisthenics/running/stretching with planned weighted pull-ups, vest, harder pistols — not a barbell program.'
+  n11: Logging cadence is occasional (“every once in a while”), not daily. The app should not require deciding what to track each time.
+  n12: '“Neat” so far means: short ritual, photos next to numbers, progress visible without user-built charts, focus on what matters most, no extra thinking.'
+topics:
+- id: t2
+  name: Snapshots
+  summary: 'Snapshot behavior locked: photo-first mobile form with camera/library and compression; explicit save; editable in-range date, one snapshot/date; photo required interactively, numeric tests optional; appropriate kg/reps/mm:ss inputs and standards help; optional safely rendered Markdown notes.'
+  status: done
+  notes:
+    n13: 'One snapshot is a fixed check-in (same fields every time, no choosing): photo, weight, max pull-ups, max strict push-ups, pistol squats (left and right, two numbers), and a 1 km run time. Height, barbell lifts, and muscle-up count are not logged. Muscle-ups were dropped on purpose: pull-ups are the strength proxy; the set stays small (KISS). Distance is not entered — the run is always 1 km, so only the time is logged.'
+    n14: 'The snapshot date is shown both ways: project day is the main displayed date (Day 1 = 2026-08-24 … Day 1000 = 2029-05-20); the calendar date is also visible.'
+    n15: The push field is max strict floor push-ups (chest to floor, full lockout) — the pressing counterpart to pull-ups, not bench and not dips/HSPU.
+    n16: Photo is required to save a snapshot. Weight, pull-ups, push-ups, either pistol, and 1 km time may be left blank; blank means “didn’t test this time,” not zero. A snapshot can have only one pistol side filled.
+    n17: 'Test standards: on measurement day the user performs the tests to see current PRs; they do not backfill whatever they happened to train. Pull-ups: chest-to-bar, dead hang, no kipping. Push-ups: max strict floor reps, chest to floor, full lockout. Pistols: max per leg at full depth (hamstring to calf); both sides are counted. Run: a 1 km time trial (not “whatever they ran”).'
+    n19: 'The 1 km time trial exists because a 5K (and even a mile) is too long: the sole of the foot hurts after about 1.5 km due to flatfoot. 1 km stays under that line so the test stays repeatable for 1000 days. On a bad-foot day the run field is left blank.'
+    n49: 'Snapshot creation is a mobile-first explicit-save form. Photo comes first and is required: the user can take a new photo or choose one from the device library, sees a preview, then enters any tested numbers. Oversized uploads are compressed to practical storage size while retaining comparison-worthy visual quality.'
+    n50: A new snapshot defaults to today's date but may be changed to another date within the project's range. Each project allows at most one snapshot per calendar date; choosing a date that already has one leads to editing/replacing that existing snapshot rather than creating a duplicate.
+    n51: 'Snapshot inputs are optimized for their data: kilograms allow decimals; rep counts are whole numbers; 1 km time is entered and displayed as minutes:seconds. Blank numeric fields remain valid and mean not tested. Test standards are available as unobtrusive contextual help rather than prominent repeated instructions.'
+    n52: Saving is explicit. If the user tries to leave a new or edited snapshot with unsaved changes, Ravifi warns before discarding them.
+    n53: Every snapshot has an optional free-text notes textarea with Markdown support. Ravifi preserves the Markdown source for editing and renders it as safe formatted content when viewing the entry; notes may be blank and do not affect metrics, charts, or comparisons.
+- id: t3
+  name: Reminders
+  summary: Installed-PWA web-push reminder at 8:00 AM local time every 50 project days. It still fires despite a nearby/already-entered snapshot because it marks the ritual. No email.
+  status: done
+  notes:
+    n18: At 8:00 AM local time on every 50th project day (Day 50, 100, …), Ravifi sends an installed-PWA web-push notification prompting a measurement-day snapshot. It still fires even if the user logged a snapshot shortly before or on that day, because it marks the measurement ritual rather than detecting missing data.
+    n25: 'Reminder cadence is fixed at every 50 project days (50, 100, … through the project duration): about 20 measurement days in a 1000-day project, roughly seven weeks apart, still occasional and including Days 100, 500, and 1000.'
+    n45: Reminder delivery is local/web push from the installed PWA, not email. The user accepts installing the PWA and granting notification permission because that is much easier than maintaining and distributing a native app. Ravifi does not need an email-reminder system.
+    n46: Ravifi is primarily being built for its owner even though public registration lets others use it; avoid adding operational complexity solely to optimize broad consumer adoption.
+- id: t4
+  name: Progress
+  summary: User delegated layout. Home = newest-first photo timeline; dedicated side-by-side compare (default first vs latest + deltas); automatic charts vs project day for every numeric field; tap card to view/edit/delete.
+  status: done
+  notes:
+    n20: 'The user delegated exact progress-UI layout and interaction. Non-negotiable: evolution over time must be easy to see, and the app must include photo comparison plus a few charts. No chart builder, no picking which metrics to plot.'
+    n21: Home is a newest-first timeline of snapshot cards. Each card shows the photo, project day as the main date, calendar date, and whatever numbers were filled. The newest card is visually primary. Project day (Day N of 1000) is visible without opening a snapshot. A control starts a new snapshot.
+    n22: 'Photo comparison is a dedicated view. It opens to the earliest snapshot vs the latest, photos side by side. Each side can be switched to any other snapshot. Under each photo: project day, calendar date, and that snapshot’s numbers. Between them, deltas for fields both sides have (later minus earlier): weight in kg, reps, 1 km time (a drop in time is an improvement). Blank fields are omitted, never treated as zero.'
+    n23: 'Charts is a dedicated view of automatic line charts, one per numeric field, x-axis always project day (1–1000). Charts: weight, pull-ups, push-ups, pistols (left and right as two lines on one chart), 1 km time. Only non-blank points are plotted. No configuration. 1 km time is shown so that faster is visually better (or at least obviously a time, not a ‘higher is better’ score).'
+    n24: Tapping a timeline card opens that snapshot for viewing. From there the user can edit numbers, replace the photo, or delete the snapshot. Deleting removes that point from the timeline, compare, and charts.
+- id: t5
+  name: Platform, accounts, and landing
+  summary: Hosted multi-user PWA at ravifi.pujia.ar with open verified email/password registration, unique usernames, one editable active project/account, isolated server-side SQLite/photos, self-hosted transactional mail, backups, live-data deletion, and online-required data operations. Profiles private by default but can expose the full journal at a link-only/noindex username URL. Plain landing describes Ravifi, account/install instructions, and support mailto.
+  status: done
+  notes:
+    n26: 'Platform pivot: build Ravifi as a mobile-friendly PWA served at `https://ravifi.pujia.ar`, rather than an iOS app. The purpose is to avoid app-installation management and on-device data hassle.'
+    n27: Ravifi supports multiple users so people other than the owner can use it. User data must belong to the corresponding account and must not be exposed across accounts.
+    n28: Persist Ravifi application data in SQLite on the remote server accessed through SSH alias `nico@pujia` (host 51.79.67.55, SSH user `nico`), not on the user's current/local computer. Snapshot photos therefore also need server-side persistence associated with their owner; exact file/blob strategy is delegated unless later constrained.
+    n29: 'The unauthenticated landing page is ridiculously simple and purely descriptive: explain what Ravifi is without marketing language, persuasion, hype, testimonials, pricing rhetoric, or sales-oriented calls to action.'
+    n30: 'Existing server conventions discovered locally, not hard requirements unless the user confirms them: Nginx + Let’s Encrypt in front of loopback app services, `/home/nico/...` deployments, and systemd user services. No existing `ravifi.pujia.ar` deployment config was found.'
+    n31: 'Registration is open to anyone. Each account chooses a unique username and authenticates with email and password. The system must provide sign-out and secure password recovery. Email is used only for essential transactional account messages, not reminders. Delivery is self-hosted on the user''s VPS without an external email provider: install/configure the needed MTA and email authentication, with exact software delegated.'
+    n32: Each account has one active Ravifi project. On setup, the user chooses a project name, start date, and duration. The owner's project is The 1000-Day Project with Day 1 = 2026-08-24 and 1000 days; other users are not forced onto that calendar.
+    n33: The public descriptive landing page includes understated `Sign in` and `Create account` links. These are navigation, not sales-oriented calls to action.
+    n47: The public landing page includes concise, practical instructions for installing Ravifi as a PWA, including device/browser-appropriate steps where they differ. This is instructional rather than promotional and sits alongside the plain description and account links.
+    n48: 'Ravifi''s install flow should rely on standard PWA/browser capabilities: offer the native install prompt where supported and otherwise explain how to add it to the home screen. After installation, the app explains how to grant notification permission when reminders are enabled.'
+    n54: Profiles are private by default. A user may explicitly make their profile public; then anyone, including signed-out visitors, can view the username, project details, full snapshot timeline, body photos, measurements, charts, comparisons, and rendered Markdown notes. Account email and private account controls are never public. Switching back to private immediately removes public access.
+    n55: Ravifi is online-backed rather than offline-first. The installed PWA shell may open without a connection, but loading current account data and creating, editing, or deleting snapshots requires connectivity; the app shows a clear offline state rather than pretending changes were saved.
+    n56: A user can permanently delete their own account after an explicit high-friction confirmation. Deletion removes that account's active project, snapshots, and stored photos from the live service; interaction with backup retention remains to define operationally.
+    n57: The VPS may have any necessary software installed. Automated backups must cover both SQLite and snapshot photos; exact tools and schedule are delegated, provided recovery is practical. CSV/ZIP export remains the user's portable backup.
+    n58: The landing page shows `nicolas+ravifi@pujia.ar` as a `mailto:` support/feedback link, presented plainly rather than as marketing.
+    n59: Self-hosted transactional email on `nico@pujia` is technically feasible without an external email provider, so use it for essential account delivery. Deployment must configure outbound mail plus appropriate SPF, DKIM, DMARC, TLS, queue/retry behavior, and DNS/hostname alignment; current public DNS does not yet visibly authorize the VPS or expose confirmed DKIM/DMARC. Exact MTA and sender address are delegated.
+    n60: A public profile has a stable URL based on the user's unique username and is accessible without signing in, but Ravifi provides no public-user directory or profile search and marks public profiles not to be indexed by search engines. Public means shareable by link, not promoted or discoverable.
+    n61: New accounts must verify their email address before they can store project or snapshot data.
+    n62: A user may change their username. Ravifi warns that this changes the stable public-profile URL, and the old URL stops working rather than redirecting.
+    n63: A user may edit the active project's name, start date, and duration only if every existing snapshot remains inside the resulting date range. Changing start date or duration recalculates all displayed project-day numbers and future reminder dates.
+    n64: Account deletion removes live account/project/snapshot/photo data immediately. Disaster-recovery backups are not surgically rewritten; deleted data ages out through the configured retention cycle and must never be selectively restored as an active account. Exact backup schedule and retention length are delegated.
+- id: t6
+  name: CSV import and export
+  summary: CSV portability locked; exact format delegated. Export ZIP preserves all project/snapshot data and photos; import bare CSV or ZIP with preview, operation-wide skip/replace choice for same-date conflicts, valid-row import and invalid-row skipping. Stable accepted format is publicly documented.
+  status: done
+  notes:
+    n34: Ravifi must support CSV export and CSV import so users can take their structured project/snapshot data out of the service and bring compatible data in. The exact schema, photo portability, import conflict behavior, and validation rules are still open.
+    n35: Export produces a ZIP archive containing `snapshots.csv` and the snapshot photo files, making the export a complete portable project backup rather than metrics alone.
+    n36: Import accepts either a bare compatible CSV or Ravifi's ZIP export. Imported CSV rows may omit photos even though interactively created snapshots require one; when a ZIP supplies referenced photos, they are restored with their snapshots.
+    n37: Before changing data, import shows a preview. For snapshots whose dates collide with existing snapshots, the user chooses whether conflicts are skipped or replaced. This choice applies to that import operation.
+    n38: Import validates rows and previews errors. After explicit confirmation, valid rows are imported while invalid rows are skipped; the preview makes counts and row-level problems visible.
+    n39: Ravifi's accepted CSV import format must be publicly documented so users can create compatible files without using Ravifi's own exporter. The documentation must specify columns, formats, required/optional values, blank handling, photo references, validation rules, and conflict behavior.
+    n44: The user explicitly delegates the exact CSV columns, serialization choices, and validation limits. The implementation may choose a sensible stable schema, provided exports preserve all project and snapshot data, ZIP exports preserve photos, imports round-trip that data correctly, and the chosen format is publicly documented.
+- id: t7
+  name: Visual design and theming
+  summary: Quiet, photo-led journal with neutral colors, generous spacing, restrained typography, minimal decoration, and no high-energy fitness styling. Accessible light/dark schemes follow live system preference exclusively; no manual toggle.
+  status: done
+  notes:
+    n40: Ravifi supports both light and dark color schemes and automatically follows the user's operating-system/browser theme preference. No manual theme toggle is required unless later requested.
+    n41: Both themes must preserve the same functionality, information hierarchy, legibility, photo prominence, chart readability, and accessible contrast; dark mode is not merely a color inversion.
+    n42: 'Visual direction is a quiet, photo-led journal: neutral colors, generous spacing, restrained typography, minimal decoration, and no stereotypical high-energy fitness aesthetic. Photos remain the primary visual element while data is easy to scan.'
+    n43: Theme selection relies entirely on the current system/browser preference and responds when that preference changes; there is no manual light/dark toggle.
+connections:
+- n1 intended as n2
+- n1 already implements n3
+- n1 abandoned after planning n4
+- n2 partially realized by n3
+- n2 unfinished extras and reason dropped n4
+- n5 same idea as n2
+- n5 replaces prototype n1
+- n6 platform of n5
+- n7 sync constraint of n5
+- n7 drops remote sync of n3
+- n8 undefined quality of n5
+- n9 open why of n5
+- n9 reopens abandonment of n4
+- n9 fitness context for n10
+- n5 cadence of n11
+- n12 partially defines n8
+- n12 observable meaning of motive n9
+- n10 may replace barbell metrics of n2
+- n11 supports n12
+- n13 fixed fields for cadence n11
+- n13 metrics match training n10
+- n13 replaces old log fields n2
+- n14 anchors to 1000-day calendar n9
+- n14 dates each snapshot n13
+- n16 completeness of n13
+- n17 standards for n13
+- n17 needed for no-thinking n12
+- n18 prompts occasional cadence n11
+- n18 fires on project-day rounds n14
+- n15 push field of n13
+- n19 caps run distance of n17
+- n19 constrains run field of n13
+- n20 implements visual half of n9
+- n20 makes neat observable n12
+- n21 home of n20
+- n21 shows project day of n14
+- n22 photo compare of n20
+- n23 charts of n20
+- n23 plots fields of n13
+- n24 opens from n21
+- n22 deltas ignore blanks per n16
+- n25 interval of n18
+- n26 specifies platform pivot n6
+- n26 delivery platform for n5
+- n27 requires account ownership in n7
+- n28 server persistence detail for n7
+- n28 must isolate data by n27
+- n29 public entry point of n26
+- n30 possible deployment convention for n28
+- n31 account access model for n27
+- n32 per-account project model for n27
+- n32 generalizes owner's fixed calendar n14
+- n33 allowed navigation on n29
+- n33 entry links for n31
+- n34 portable representation of snapshots n13
+- n34 data portability for project n32
+- n34 backup escape hatch from server persistence n28
+- n35 complete export format for n34
+- n36 round-trips export from n35
+- n36 import exception to photo requirement n16
+- n37 merge policy for n36
+- n38 validation behavior for n36
+- n39 public contract for n36
+- n39 documents compatibility for n34
+- n41 quality requirements for n40
+- n40 appearance behavior of PWA n26
+- n41 preserves progress visibility from n20
+- n42 defines neat visual character n8
+- n42 visual implementation of n12
+- n42 design direction preserved in both themes n41
+- n43 locks automatic theme behavior n40
+- n44 delegates representation while preserving requirement n34
+- n44 requires complete photo export from n35
+- n44 requires data round-trip through n36
+- n44 delegates schema documented by n39
+- n45 delivery mechanism for n18
+- n45 notification consequence of PWA platform n26
+- n46 priority context despite multi-user support n27
+- n46 supports simple push-only choice n45
+- n47 allowed practical content on n29
+- n47 explains installation of n26
+- n48 install behavior described by n47
+- n48 enables web-push reminders from n45
+- n49 interactive form enforces photo requirement from n16
+- n49 entry flow for snapshot n13
+- n50 date selection behavior for n14
+- n50 defines same-date import conflict used by n37
+- n51 input controls for fields in n13
+- n51 preserves blank semantics from n16
+- n51 surfaces standards from n17
+- n52 save behavior for form n49
+- n53 adds optional entry context to n13
+- n53 excluded from metric deltas in n22
+- n53 excluded from numeric charts in n23
+- n54 optional visibility exception to private account data n27
+- n55 connectivity behavior of PWA n26
+- n55 avoids local synchronization of server data n28
+- n56 self-service lifecycle for account n27
+- n56 deletes owned persisted data from n28
+- n57 protects server persistence in n28
+- n57 complements user-controlled export n35
+- n58 plain support contact on landing n29
+- n59 self-hosted delivery implementation for n31
+- n59 runs on remote VPS from n28
+- n60 discoverability behavior of public profile n54
+- n60 uses unique username from n31
+- n61 verification requirement for registration n31
+- n61 uses transactional email from n59
+- n62 changes username-based public URL from n60
+- n63 editing rules for active project n32
+- n63 recalculates project-day mapping from n14
+- n63 recalculates reminder schedule from n25
+- n64 backup retention semantics for deletion n56
+- n64 constrains restoration from backups n57
+next_note_id: n65
