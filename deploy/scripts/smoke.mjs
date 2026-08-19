@@ -15,6 +15,7 @@
  * that separately).
  */
 import { execFile } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 
@@ -92,8 +93,42 @@ async function call(path, { method = 'GET', body, form, jar, headers = {}, raw =
   return { status: response.status, headers: response.headers, json, text };
 }
 
+/**
+ * The admin CLI validates the full configuration at startup, so it needs the same environment the
+ * service runs with. Read it from the deployment's env file rather than assuming it is exported.
+ */
+function adminEnv() {
+  const file = process.env.RAVIFI_ENV_FILE ?? '/home/nico/ravifi/env';
+  const env = { ...process.env };
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch {
+    return env;
+  }
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq <= 0) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
 async function admin(...args) {
-  const { stdout } = await run('node', ['server/dist/admin.js', ...args], { cwd: adminCwd });
+  const { stdout } = await run('node', ['server/dist/admin.js', ...args], {
+    cwd: adminCwd,
+    env: adminEnv(),
+  });
   return stdout.trim();
 }
 

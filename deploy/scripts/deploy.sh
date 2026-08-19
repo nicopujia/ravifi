@@ -25,14 +25,26 @@ npm ci --no-audit --no-fund
 npm run build
 
 echo "==> 2/6 stage release $STAMP"
-mkdir -p "$TARGET/server" "$TARGET/client" "$TARGET/deploy"
-cp -r "$REPO/server/dist"      "$TARGET/server/dist"
-cp -r "$REPO/client/dist"      "$TARGET/client/dist"
-cp -r "$REPO/deploy/."         "$TARGET/deploy/"
+mkdir -p "$TARGET"
+# @ravifi/shared is a workspace symlink, so the server's compiled `import '@ravifi/shared'`
+# resolves through node_modules -> ../shared -> shared/dist at runtime. The release therefore
+# has to carry shared's package.json and dist, and every workspace package.json has to exist
+# or `npm ci` refuses to resolve the workspace graph at all.
+mkdir -p "$TARGET/server" "$TARGET/shared" "$TARGET/client"
+cp -r "$REPO/server/dist"  "$TARGET/server/dist"
+cp -r "$REPO/shared/dist"  "$TARGET/shared/dist"
+cp -r "$REPO/client/dist"  "$TARGET/client/dist"
+cp -r "$REPO/deploy"       "$TARGET/deploy"
 cp    "$REPO/package.json" "$REPO/package-lock.json" "$TARGET/"
 cp    "$REPO/server/package.json" "$TARGET/server/package.json"
-# Native modules (better-sqlite3, sharp, argon2) are built against this host's Node major.
-( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund --workspace @ravifi/server --include-workspace-root )
+cp    "$REPO/shared/package.json" "$TARGET/shared/package.json"
+cp    "$REPO/client/package.json" "$TARGET/client/package.json"
+# Production dependencies only. Native modules (better-sqlite3, sharp, argon2) are rebuilt
+# against this host's Node major, which is why the release is installed here rather than copied
+# from the build tree.
+( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund )
+# Prove the runtime resolution actually works before this release is allowed to serve traffic.
+( cd "$TARGET" && node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
 
 echo "==> 3/6 migrate $RAVIFI_DATA_DIR"
 ( cd "$TARGET" && node server/dist/migrate.js )

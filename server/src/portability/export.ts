@@ -68,7 +68,18 @@ export function serializeSnapshotsCsv(source: ExportSource): Promise<Buffer> {
     // itself, never a second hand-written list.
     stringify(
       records,
-      { header: true, columns: [...V1_COLUMN_NAMES], record_delimiter: '\r\n' },
+      {
+        header: true,
+        columns: [...V1_COLUMN_NAMES],
+        record_delimiter: '\r\n',
+        // csv-stringify decides to quote a field by looking for the delimiter, the quote
+        // character, or the RECORD DELIMITER. With `\r\n` as the record delimiter, a note
+        // containing a bare `\n` — which is every Markdown paragraph break — matched none of
+        // them and was written UNQUOTED, so re-importing split one snapshot into two records and
+        // lost the note. `quoted_match` adds any newline form as a quoting trigger while leaving
+        // every other field minimally quoted, as the published format describes.
+        quoted_match: /[\r\n]/,
+      },
       (error, output) => {
         if (error) reject(error);
         else resolve(Buffer.from(output, 'utf8'));

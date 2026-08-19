@@ -68,6 +68,15 @@ sudo tee /etc/postfix/sender_canonical >/dev/null <<'MAP'
 /^nico$|^nico@/                  nicolas@pujia.ar
 MAP
 
+# The smoke test registers throwaway accounts at @smoke.invalid. Those messages would be relayed,
+# fail to resolve, and bounce back into the real mailbox as backscatter, so they are discarded at
+# the MTA instead. `.invalid` is reserved by RFC 2606 and can never be a real destination.
+sudo tee /etc/postfix/transport >/dev/null <<'MAP'
+smoke.invalid    discard:
+MAP
+sudo postmap /etc/postfix/transport
+sudo postconf -e "transport_maps = hash:/etc/postfix/transport"
+
 sudo systemctl enable --now postfix
 sudo systemctl restart postfix
 sleep 1

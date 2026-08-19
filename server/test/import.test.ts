@@ -16,6 +16,7 @@ import {
   type DateString,
   type ImportPreview,
   type ImportResult,
+  type SnapshotDto,
 } from '@ravifi/shared';
 import {
   createTestApp,
@@ -709,6 +710,87 @@ describe('import', () => {
       // The image written before the transaction has no row and its file is taken back.
       expect(t.deps.repos.photos.listIdsByAccount(account.id)).toEqual([]);
       expect((await listStoredPhotos(t.deps.config)).map((file) => file.photoId)).toEqual(storedBefore);
+    });
+  });
+
+  describe('notes with newlines', () => {
+    /**
+     * A note containing a blank line is an ordinary Markdown paragraph break, and it was the one
+     * shape that broke the round trip: csv-stringify quotes a field only when it contains the
+     * delimiter, the quote character or the record delimiter, so with `\r\n` as the record
+     * delimiter a bare `\n` was written unquoted. Re-importing then read one snapshot as two
+     * records — an extra invalid row, a lost note, and a photo counted as missing.
+     */
+    const SHAPES: [string, string][] = [
+      ['a Markdown paragraph break', '# Day one\n\nBaseline. *Feeling fine.*'],
+      ['CRLF line endings', 'first line\r\nsecond line'],
+      ['a lone carriage return', 'first line\rsecond line'],
+      ['a comma', 'squats, heavy'],
+      ['a double quote', 'felt "strong" today'],
+      ['a trailing newline', 'done for today\n'],
+      ['a leading newline', '\nstarted late'],
+      ['only newlines', '\n\n'],
+    ];
+
+    it.each(SHAPES)('survives export and re-import: %s', async (_label, notes) => {
+      const t = await createTestApp();
+      try {
+        const owner = await seedAccount(t, { verified: true });
+        await seedProject(t, owner.id, {
+          name: 'Notes',
+          startDate: '2026-08-24',
+          durationDays: 1000,
+        });
+        await seedSnapshot(t, owner.id, {
+          date: '2026-08-24',
+          photo: true,
+          notesMarkdown: notes,
+        });
+        await seedSnapshot(t, owner.id, { date: '2026-10-13', photo: true });
+
+        const exported = await t.app.inject({
+          method: 'GET',
+          url: '/api/export',
+          headers: signedInHeaders(owner),
+        });
+        expect(exported.statusCode).toBe(200);
+
+        const other = await seedAccount(t, {
+          verified: true,
+          username: 'receiver',
+          email: 'receiver@example.test',
+        });
+        const preview = await postPreview(t, other, exported.rawPayload, {
+          filename: 'ravifi-export.zip',
+          contentType: 'application/zip',
+        });
+        expect(preview.statusCode).toBe(200);
+        const body = preview.json() as { stagingId: string; preview: ImportPreview };
+
+        // The whole point: two snapshots in, two snapshot rows out, none invalid, both photos seen.
+        expect(body.preview.counts.totalRows).toBe(2);
+        expect(body.preview.counts.validRows).toBe(2);
+        expect(body.preview.counts.invalidRows).toBe(0);
+        expect(body.preview.counts.photosPresent).toBe(2);
+        expect(body.preview.counts.photosMissing).toBe(0);
+
+        const confirmed = await postConfirm(t, other, body.stagingId, 'skip');
+        expect(confirmed.statusCode).toBe(200);
+
+        const restored = await t.app.inject({
+          method: 'GET',
+          url: '/api/snapshots',
+          headers: signedInHeaders(other),
+        });
+        const { snapshots } = restored.json() as { snapshots: SnapshotDto[] };
+        expect(snapshots).toHaveLength(2);
+        const restoredNote = snapshots.find((s) => s.date === '2026-08-24');
+        // The Markdown SOURCE round-trips byte for byte; that is what the editor reopens.
+        expect(restoredNote?.notesMarkdown).toBe(notes);
+        expect(restoredNote?.photo).not.toBeNull();
+      } finally {
+        await t.cleanup();
+      }
     });
   });
 

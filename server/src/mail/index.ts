@@ -12,6 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport/index.js';
 import type { Config, Logger, MailMessage, Mailer } from '../types.js';
 
 /** `sink:<directory>` swaps SMTP for files on disk; used by the end-to-end harness. */
@@ -130,6 +131,55 @@ export function renderMail(config: Config, input: MailTemplateInput): MailMessag
   }
 }
 
+/**
+ * True when the SMTP URL points at this machine. Only a loopback hop may skip certificate
+ * verification; see the constructor of {@link SmtpMailer}.
+ */
+export function isLoopbackSmtp(smtpUrl: string): boolean {
+  let host: string;
+  try {
+    host = new URL(smtpUrl).hostname;
+  } catch {
+    return false;
+  }
+  const bare = host.replace(/^\[|\]$/g, '');
+  // Anchored: `startsWith('127.')` would also match `127.0.0.1.evil.example.com`, handing an
+  // attacker-chosen host a transport with certificate verification switched off.
+  return bare === 'localhost' || bare === '::1' || /^127(?:\.\d{1,3}){3}$/.test(bare);
+}
+
+/**
+ * Explicit transport options for an SMTP URL.
+ *
+ * Nodemailer is given host/port/auth rather than the URL itself, because passing
+ * `{ url, tls }` silently DROPS the `tls` option — the options parsed out of the URL win, and the
+ * transport keeps rejecting the loopback MTA's self-signed certificate. That failure surfaces only
+ * as a 500 on registration, since the verification message is what sign-up depends on.
+ *
+ * Certificate verification is relaxed for a loopback hop ONLY. That connection never leaves the
+ * machine, and the MTA performs its own verified TLS on the hop that does reach the internet, so
+ * outbound transport security is unchanged. A remote SMTP host keeps full verification.
+ */
+export function smtpTransportOptions(smtpUrl: string): SMTPTransport.Options {
+  const parsed = new URL(smtpUrl);
+  const secure = parsed.protocol === 'smtps:';
+  const options: SMTPTransport.Options = {
+    host: parsed.hostname.replace(/^\[|\]$/g, ''),
+    port: parsed.port ? Number(parsed.port) : secure ? 465 : 25,
+    secure,
+  };
+  if (parsed.username) {
+    options.auth = {
+      user: decodeURIComponent(parsed.username),
+      pass: decodeURIComponent(parsed.password),
+    };
+  }
+  if (isLoopbackSmtp(smtpUrl)) {
+    options.tls = { rejectUnauthorized: false };
+  }
+  return options;
+}
+
 /** Real SMTP transport. The application knows only `RAVIFI_SMTP_URL` (`architecture/12` § Mail). */
 export class SmtpMailer implements Mailer {
   private readonly transporter: Transporter;
@@ -138,7 +188,7 @@ export class SmtpMailer implements Mailer {
     private readonly config: Config,
     private readonly logger: Logger,
   ) {
-    this.transporter = nodemailer.createTransport(config.smtpUrl);
+    this.transporter = nodemailer.createTransport(smtpTransportOptions(config.smtpUrl));
   }
 
   async send(message: MailMessage): Promise<void> {
