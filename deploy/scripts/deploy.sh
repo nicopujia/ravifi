@@ -19,8 +19,26 @@ PORT="${RAVIFI_PORT:-8410}"
 PREVIOUS=""
 [ -L "$CURRENT" ] && PREVIOUS="$(readlink -f "$CURRENT")"
 
-echo "==> 1/6 build from $REPO"
+# The build below compiles the WORKING TREE, not a git ref. Uncommitted edits would therefore
+# ship silently and there would be no commit to reproduce the release from, so refuse a dirty
+# tree unless the operator says otherwise. Commit first; that is the whole guard.
 cd "$REPO"
+GIT_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+GIT_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
+GIT_DIRTY="$(git status --porcelain 2>/dev/null | head -c 1)"
+if [ -n "$GIT_DIRTY" ]; then
+  if [ "${RAVIFI_ALLOW_DIRTY:-0}" = "1" ]; then
+    echo "WARNING: deploying a dirty working tree; $GIT_SHA does not describe this release" >&2
+    GIT_SHA="$GIT_SHA-dirty"
+  else
+    echo "refusing to deploy: the working tree has uncommitted changes" >&2
+    git status --short >&2
+    echo "commit them, or set RAVIFI_ALLOW_DIRTY=1 to override" >&2
+    exit 1
+  fi
+fi
+
+echo "==> 1/6 build from $REPO ($GIT_BRANCH @ $GIT_SHA)"
 npm ci --no-audit --no-fund
 npm run build
 
@@ -45,6 +63,14 @@ cp    "$REPO/client/package.json" "$TARGET/client/package.json"
 ( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund )
 # Prove the runtime resolution actually works before this release is allowed to serve traffic.
 ( cd "$TARGET" && node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
+
+# Provenance, so `cat /home/nico/ravifi/current/RELEASE` answers "what is actually running".
+cat > "$TARGET/RELEASE" <<RELEASE_EOF
+stamp=$STAMP
+commit=$GIT_SHA
+branch=$GIT_BRANCH
+built_by=$(id -un)@$(hostname)
+RELEASE_EOF
 
 echo "==> 3/6 migrate $RAVIFI_DATA_DIR"
 ( cd "$TARGET" && node server/dist/migrate.js )
@@ -77,4 +103,4 @@ fi
 echo "healthy: $ok"
 # Keep the five most recent releases.
 ls -1dt "$RELEASES"/*/ 2>/dev/null | tail -n +6 | xargs -r rm -rf
-echo "deployed $STAMP"
+echo "deployed $STAMP ($GIT_BRANCH @ $GIT_SHA)"
