@@ -1,0 +1,10 @@
+/* A router link that has to read as a button: the shape comes from Button.module.css, this file
+   only removes the link affordances that would look wrong on a control. */
+.link {
+  text-decoration: none;
+  color: inherit;
+}
+
+.link:hover {
+  text-decoration: none;
+}

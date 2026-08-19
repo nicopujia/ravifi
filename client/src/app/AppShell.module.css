@@ -1,0 +1,260 @@
+/*
+ * The three frames of the product: the plain frame (landing, docs, auth), the signed-in app frame
+ * and the read-only public-profile frame. They share a header, a main region and — where there is
+ * navigation — a bar that becomes a rail at --bp-md.
+ *
+ * The two breakpoints are the ones in tokens.css: --bp-md 48rem and --bp-lg 72rem. A media query
+ * cannot read a custom property, so the width is written as the same literal the token declares;
+ * nothing else in this sheet carries a value of its own.
+ */
+
+.shell {
+  display: flex;
+  min-block-size: 100dvh;
+  flex-direction: column;
+}
+
+/* Keyboard users reach the content without walking the whole navigation. Off-screen until it is
+   focused, then it lands in the top-left corner as an ordinary button-shaped link. */
+.skipLink {
+  position: fixed;
+  z-index: 4;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  transform: translateY(calc(var(--space-8) * -2));
+}
+
+.skipLink:focus {
+  transform: none;
+}
+
+.header {
+  position: sticky;
+  z-index: 2;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  padding-block-start: max(var(--space-3), env(safe-area-inset-top));
+  border-block-end: 1px solid var(--border-subtle);
+  background: var(--surface-page);
+}
+
+.headerInner {
+  display: flex;
+  inline-size: 100%;
+  max-inline-size: var(--bp-lg);
+  margin-inline: auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.brand {
+  color: var(--text-primary);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  text-decoration: none;
+}
+
+.headerMeta {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.headerTitle {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.headerNote {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.main {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  max-inline-size: var(--bp-lg);
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+/* Room for the fixed bar, so the last card is never trapped under it. The bar is one touch target
+   plus the label line and its padding. */
+.mainWithNav {
+  padding-block-end: calc(var(--touch-target) + var(--space-7) + env(safe-area-inset-bottom));
+}
+
+.nav {
+  position: fixed;
+  z-index: 3;
+  inset-block-end: 0;
+  inset-inline: 0;
+  border-block-start: 1px solid var(--border-subtle);
+  background: var(--surface-raised);
+  padding-block-end: env(safe-area-inset-bottom);
+  box-shadow: var(--elevation-raised);
+}
+
+.navList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+}
+
+.navLink {
+  display: flex;
+  min-block-size: var(--touch-target);
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  text-decoration: none;
+}
+
+.navLink:hover {
+  background: var(--control-bg-hover);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+/* The current destination is marked by fill, weight and an inset rule as well as by colour, and it
+   carries aria-current="page" for assistive technology. */
+.navLinkActive {
+  background: var(--accent-quiet);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+  box-shadow: inset 0 -2px 0 0 var(--accent);
+}
+
+.navLinkActive:hover {
+  background: var(--accent-quiet);
+}
+
+/* Starting a snapshot is the one action in the bar. It is distinguished by its outline and fill
+   rather than by size, so it reads as available rather than as an advertisement. */
+.navAction {
+  border-color: var(--accent);
+  background: var(--accent-quiet);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+}
+
+.navAction:hover {
+  background: var(--accent-quiet);
+  color: var(--text-primary);
+}
+
+.footer {
+  inline-size: 100%;
+  max-inline-size: var(--bp-lg);
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  border-block-start: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* --bp-md: the bar becomes a rail on the inline start edge. Same destinations, same order, same
+   labels — a wider viewport moves the navigation and adds space, it never changes what is here. */
+@media (min-width: 48rem) {
+  .body {
+    flex-direction: row;
+    inline-size: 100%;
+    max-inline-size: var(--bp-lg);
+    margin-inline: auto;
+    gap: var(--space-5);
+    padding-inline: var(--space-4);
+  }
+
+  .nav {
+    position: sticky;
+    /* The sticky offset is the header's own height plus the content's top padding, so the rail
+       starts level with the first card and then stays below the sticky header while scrolling. */
+    z-index: 1;
+    inset-block-start: calc(var(--space-7) + var(--space-4));
+    inset-block-end: auto;
+    inset-inline: auto;
+    align-self: start;
+    inline-size: calc(var(--space-8) * 3);
+    flex: 0 0 auto;
+    padding-block: 0;
+    border-block-start: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .navList {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    gap: var(--space-1);
+    padding: 0;
+  }
+
+  .navLink {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--font-size-sm);
+    text-align: start;
+  }
+
+  .main {
+    max-inline-size: none;
+    padding-inline: 0;
+  }
+
+  .mainWithNav {
+    padding-block-end: var(--space-7);
+  }
+
+  .footer {
+    padding-inline: 0;
+  }
+}

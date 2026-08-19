@@ -1,0 +1,63 @@
+/* The index: five rows that behave like one list on a phone and gain breathing room above the
+   medium breakpoint. Only spacing changes with width; the content is identical. */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-block-size: var(--touch-target);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-raised);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.item:hover {
+  background: var(--control-bg-hover);
+}
+
+.item:active {
+  background: var(--control-bg-active);
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 auto;
+}
+
+.itemTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.itemDescription {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.itemChevron {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 48rem) {
+  .list {
+    gap: var(--space-3);
+  }
+
+  .item {
+    padding: var(--space-5);
+  }
+}

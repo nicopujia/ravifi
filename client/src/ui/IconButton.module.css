@@ -1,0 +1,61 @@
+/* A square control that never shrinks below the touch target, whatever the icon size is. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--touch-target);
+  min-block-size: var(--touch-target);
+  padding: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--control-fg);
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.quiet:hover:not(:disabled) {
+  background: var(--control-bg-hover);
+  border-color: var(--border-subtle);
+}
+
+.quiet:active:not(:disabled),
+.quiet[aria-pressed='true'],
+.quiet[aria-expanded='true'] {
+  background: var(--control-bg-active);
+  border-color: var(--border-strong);
+}
+
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
+}
+
+.primary:active:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.danger:hover:not(:disabled) {
+  background: var(--danger-quiet);
+  border-color: var(--danger);
+}
+
+.danger:active:not(:disabled) {
+  background: var(--danger-quiet);
+  border-color: var(--danger);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

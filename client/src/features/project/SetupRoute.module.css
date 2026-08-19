@@ -1,0 +1,155 @@
+/*
+ * Project setup. Mobile-first: one column, full-width controls, the manual form first and the
+ * import alternative below it. At --bp-md the same content sits on one comfortable measure with
+ * more air around it — nothing appears or disappears with width.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
+  margin-inline: auto;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.lead {
+  color: var(--text-secondary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.range {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.importTitle {
+  font-size: var(--font-size-xl);
+}
+
+.fileRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fileLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.fileInput {
+  inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  color: var(--control-fg);
+  font-size: var(--font-size-sm);
+}
+
+.fileName {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.previewTitle {
+  font-size: var(--font-size-lg);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.summaryRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.summaryRow dt {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.summaryRow dd {
+  margin: 0;
+}
+
+.issues {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.issuesTitle {
+  font-size: var(--font-size-md);
+}
+
+.issueList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  list-style: disc;
+}
+
+/* --bp-md, written out because a media query cannot read a custom property. */
+@media (min-width: 48rem) {
+  .summaryRow {
+    flex-direction: row;
+    gap: var(--space-4);
+  }
+
+  .summaryRow dt {
+    flex: 0 0 calc(var(--touch-target) * 3);
+  }
+}

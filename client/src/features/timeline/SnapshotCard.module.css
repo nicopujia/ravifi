@@ -1,0 +1,79 @@
+/*
+ * A timeline card. Every value here is a token or a calc() over tokens: the sheet carries no
+ * colour, size, radius or spacing of its own (architecture/11-visual-system.md § Token layer).
+ */
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.media {
+  min-inline-size: 0;
+}
+
+.text {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* "Latest" in words: the newest card is identifiable with the accent edge unseen. */
+.flag {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.day {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+.bodyLatest .day {
+  font-size: var(--font-size-xl);
+}
+
+/* The whole card is the hit area of the one link it contains. The inset matches Card's own
+   padding token, so the overlay covers the card exactly and no further. */
+.link {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-4) * -1);
+  border-radius: var(--radius-lg);
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-decoration-color: currentcolor;
+}
+
+.date {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.metrics {
+  margin-block-start: var(--space-2);
+}
+
+/* --bp-md: the photo moves beside the text. Same content, more horizontal room. */
+@media (min-width: 48rem) {
+  .body {
+    display: grid;
+    grid-template-columns: calc(var(--space-8) * 4) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-5);
+  }
+}

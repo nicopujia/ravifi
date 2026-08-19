@@ -1,0 +1,100 @@
+/* Reminders: a status sentence, the schedule as real dates, and one row per installation.
+   Every state is readable as text — nothing here depends on a colour to be understood. */
+
+.status {
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.guidance {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.guidance h3 {
+  margin-block-start: var(--space-2);
+  font-size: var(--font-size-md);
+}
+
+.guidance h3:first-child {
+  margin-block-start: 0;
+}
+
+.schedule {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+.scheduleItem {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.scheduleDay {
+  font-weight: var(--font-weight-medium);
+}
+
+.scheduleDate {
+  color: var(--text-secondary);
+  text-align: end;
+}
+
+.installations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.installation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.installationText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.installationTitle {
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.installationMeta {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+@media (min-width: 48rem) {
+  .schedule {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-5);
+  }
+}

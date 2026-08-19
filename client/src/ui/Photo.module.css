@@ -1,0 +1,38 @@
+/*
+ * A photo is the loudest thing in Ravifi and the only thing allowed to be. The frame reserves the
+ * stored aspect ratio before a byte arrives, so a portrait phone photo and a landscape one both
+ * settle with no crop, no stretch and no layout shift (architecture/11-visual-system.md § Layout).
+ */
+
+.frame {
+  position: relative;
+  inline-size: 100%;
+  aspect-ratio: var(--photo-ratio, 3 / 4);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+
+.image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* The no-photo state: the same box, said in words. Never a broken image, never hidden. */
+.missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-secondary);
+  text-align: center;
+  padding: var(--space-4);
+}
+
+.missingLabel {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}

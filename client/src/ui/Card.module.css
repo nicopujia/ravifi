@@ -1,0 +1,14 @@
+.card {
+  display: block;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--elevation-raised);
+}
+
+/* Emphasis is a single-token border change, not a fill or a glow: a card must never out-shout the
+   photograph inside it. */
+.primary {
+  border-color: var(--accent);
+}

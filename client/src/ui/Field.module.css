@@ -1,0 +1,42 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  color: var(--text-primary);
+}
+
+/* Requirement is stated in words, never with a colour or a bare asterisk. */
+.requirement {
+  font-weight: var(--font-weight-normal);
+  color: var(--text-secondary);
+}
+
+.hint {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--text-secondary);
+}
+
+/* An error is text first. The colour and the mark only reinforce it
+   (functional/08 § Legibility and accessibility). */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--danger);
+}
+
+.errorIcon {
+  flex: none;
+  margin-block-start: 0.15em;
+}

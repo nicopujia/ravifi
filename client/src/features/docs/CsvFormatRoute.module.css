@@ -1,0 +1,15 @@
+/* The format page is the one documentation page with a matrix in it. The prose keeps its reading
+   measure; the generated table scrolls inside itself so a phone never has to scroll the page
+   sideways (functional/08 § Mobile-friendly behavior). */
+
+.page article table {
+  display: block;
+  overflow-x: auto;
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+.page article td,
+.page article th {
+  white-space: nowrap;
+}

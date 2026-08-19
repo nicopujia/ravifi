@@ -1,0 +1,9 @@
+/* The banner sits between the header and the page content in every frame, so its position is the
+   same whether a person is signed in, reading a public profile or on the landing page. */
+
+.slot {
+  inline-size: 100%;
+  max-inline-size: var(--bp-lg);
+  margin-inline: auto;
+  padding: var(--space-3) var(--space-4) 0;
+}

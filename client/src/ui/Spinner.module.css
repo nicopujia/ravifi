@@ -1,0 +1,23 @@
+.spinner {
+  display: inline-block;
+  inline-size: 1.125em;
+  block-size: 1.125em;
+  flex: none;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--text-secondary);
+  border-radius: 50%;
+  animation: spin 720ms linear infinite;
+}
+
+/* Under `prefers-reduced-motion` base.css freezes the animation; the ring still reads as a
+   deliberate pending mark and the visually hidden label still announces the state. */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.wrapper {
+  display: inline-flex;
+  align-items: center;
+}

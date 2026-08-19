@@ -1,0 +1,27 @@
+/* The shared layout of the three "the page is not showing content right now" states: loading,
+   caught error and not found. One sheet, so all three sit in the same place on the page. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
+  margin-inline: auto;
+  padding-block: var(--space-7);
+  text-align: center;
+}
+
+.detail {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: center;
+}

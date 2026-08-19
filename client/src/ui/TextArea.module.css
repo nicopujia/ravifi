@@ -1,0 +1,5 @@
+.area {
+  min-block-size: calc(var(--touch-target) * 3);
+  resize: vertical;
+  font-family: var(--font-sans);
+}

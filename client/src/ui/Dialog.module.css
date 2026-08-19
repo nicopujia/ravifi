@@ -1,0 +1,102 @@
+/*
+ * A native <dialog> opened with showModal(): the focus trap, the inert background and the Escape
+ * key are the platform's, not a re-implementation. This file only gives it Ravifi's shape.
+ *
+ * Narrow viewports get a sheet anchored to the bottom edge, where a thumb is; from --bp-md
+ * (48rem — media queries cannot read a custom property, which is the one place a token value is
+ * repeated) it becomes a centred panel.
+ */
+
+.dialog {
+  inline-size: 100%;
+  max-inline-size: 100%;
+  max-block-size: 92dvh;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  /* auto top margin, zero bottom margin: the sheet sits on the bottom edge. */
+  margin: auto auto 0;
+}
+
+.dialog::backdrop {
+  /* Derived from tokens rather than a literal scrim colour, and authored per scheme because the
+     token that reads as "dark" differs between the two palettes. */
+  background: color-mix(in srgb, var(--text-primary) 45%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .dialog::backdrop {
+    background: color-mix(in srgb, var(--surface-sunken) 72%, transparent);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  max-block-size: 92dvh;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-start-start-radius: var(--radius-lg);
+  border-start-end-radius: var(--radius-lg);
+  box-shadow: var(--elevation-overlay);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+
+.heading {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0 var(--space-5) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.description {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.footer {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+/* Locks the page behind the sheet. Applied to <body> as a class, never as an inline style,
+   because the CSP forbids inline styles. */
+.scrollLocked {
+  overflow: hidden;
+}
+
+@media (min-width: 48rem) {
+  .dialog {
+    max-inline-size: var(--measure);
+    margin: auto;
+  }
+
+  .panel {
+    border-radius: var(--radius-lg);
+  }
+
+  .footer {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}

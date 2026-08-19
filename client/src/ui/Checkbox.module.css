@@ -1,0 +1,45 @@
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-block-size: var(--touch-target);
+  padding-block: var(--space-2);
+}
+
+.input {
+  flex: none;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  margin: 0;
+  /* The only place the accent is allowed to tint a control chrome. */
+  accent-color: var(--accent);
+  /* Line the box up with the first line of the label text. */
+  margin-block-start: 0.2em;
+}
+
+.input:disabled {
+  cursor: not-allowed;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.label {
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  color: var(--text-primary);
+}
+
+.hint {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--text-secondary);
+}
+
+.disabled {
+  opacity: 0.6;
+}

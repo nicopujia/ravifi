@@ -1,0 +1,50 @@
+/*
+ * The one place a filled measurement is rendered. Measurements sit below the photo, the project
+ * day and the date in the hierarchy, so they are quiet: normal weight labels, plain numerals, no
+ * badge, no tile, no colour (functional/08 § Information hierarchy).
+ */
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--touch-target) * 3), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.dense {
+  gap: var(--space-3);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.label {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+  color: var(--text-secondary);
+}
+
+.value {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.dense .value {
+  font-size: var(--font-size-md);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  color: var(--text-secondary);
+}

@@ -1,0 +1,99 @@
+/*
+ * A button is a calm rectangle with a soft radius. No gradient, no glow, no uppercase tracking,
+ * no aggressive weight: nothing here may compete with a photograph
+ * (functional/08-visual-design-and-theming.md § Design character).
+ */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  color: var(--control-fg);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out;
+}
+
+.sm {
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.fullWidth {
+  display: flex;
+  inline-size: 100%;
+}
+
+/* -- quiet: the default for almost everything ------------------------------------------- */
+.quiet:hover:not(:disabled) {
+  background: var(--control-bg-hover);
+  border-color: var(--border-strong);
+}
+
+.quiet:active:not(:disabled),
+.quiet[aria-pressed='true'],
+.quiet[aria-expanded='true'] {
+  background: var(--control-bg-active);
+  border-color: var(--border-strong);
+}
+
+/* -- primary: the single restrained accent ---------------------------------------------- */
+.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
+  border-color: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
+}
+
+.primary:active:not(:disabled),
+.primary[aria-pressed='true'] {
+  background: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
+  border-color: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
+}
+
+/* -- danger: only inside a confirmation flow -------------------------------------------- */
+.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--danger-fg);
+}
+
+.danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--danger) 88%, var(--text-primary));
+  border-color: color-mix(in oklab, var(--danger) 88%, var(--text-primary));
+}
+
+.danger:active:not(:disabled) {
+  background: color-mix(in oklab, var(--danger) 76%, var(--text-primary));
+  border-color: color-mix(in oklab, var(--danger) 76%, var(--text-primary));
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* The label keeps its place while a request is in flight, so a pending button never resizes. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}

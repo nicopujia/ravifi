@@ -1,0 +1,65 @@
+/*
+ * The snapshot form. Mobile-first: one column of full-width controls with generous vertical
+ * rhythm, and at --bp-md the same content in the same order, centred on one comfortable measure.
+ * Wider viewports add space; they never add or remove anything (functional/08 § Mobile-friendly
+ * behavior).
+ */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
+  margin-inline: auto;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  color: var(--text-primary);
+}
+
+.note {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+/* The save action is the widest thumb target on a phone and sits first in the source, so it is
+   also first for a keyboard. */
+.actions > :first-child {
+  flex: 1 1 auto;
+}
+
+/* --bp-md, written out because a media query cannot read a custom property. */
+@media (min-width: 48rem) {
+  .actions > :first-child {
+    flex: 0 0 auto;
+  }
+}

@@ -1,0 +1,183 @@
+/*
+ * The comparison view. The two-photo relationship is the point of this screen, so the grid is two
+ * columns at every width and never collapses to one; what adapts with the viewport is the space
+ * around it and the wrapping inside each column (functional/08 § Mobile-friendly behavior).
+ *
+ * Token references only: no literal colour, size, radius or spacing anywhere in this sheet.
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.title {
+  font-size: var(--font-size-xl);
+}
+
+.subtitle {
+  max-inline-size: var(--measure);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+/* Two columns, always. */
+.sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.side {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Which side is which, in words rather than in a highlight colour. */
+.sideRole {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.select {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--touch-target);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  color: var(--control-fg);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.select:hover {
+  border-color: var(--control-fg);
+}
+
+.media {
+  min-inline-size: 0;
+}
+
+.day {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-semibold);
+}
+
+.date {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.noMetrics {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.changesTitle {
+  font-size: var(--font-size-lg);
+}
+
+.changesRange {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.note {
+  max-inline-size: var(--measure);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.deltas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--touch-target) * 4), 1fr));
+  gap: var(--space-4);
+  margin-block-start: var(--space-2);
+}
+
+.delta {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.deltaLabel {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.deltaValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/* The sign is part of the text, never a colour: "+1.4", "-2", "0". */
+.deltaMagnitude {
+  color: var(--text-primary);
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+}
+
+/* "faster" / "slower" for the run delta, so an improvement cannot read as a regression. */
+.deltaDirection {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+@media (min-width: 48rem) {
+  .title {
+    font-size: var(--font-size-2xl);
+  }
+
+  .sides {
+    gap: var(--space-5);
+  }
+
+  .side {
+    gap: var(--space-4);
+  }
+
+  .select {
+    padding-inline: var(--space-3);
+    font-size: var(--font-size-md);
+  }
+
+  .day {
+    font-size: var(--font-size-lg);
+  }
+}

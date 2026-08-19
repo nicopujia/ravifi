@@ -1,0 +1,90 @@
+/*
+ * The photo section of the snapshot form. The photograph is the loudest thing on the page and
+ * everything around it is quiet (functional/08 § Information hierarchy), so this sheet is spacing,
+ * one border and nothing decorative.
+ */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  padding: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  color: var(--text-primary);
+}
+
+.requirement {
+  color: var(--text-secondary);
+  font-weight: var(--font-weight-normal);
+}
+
+/* The preview keeps the photo's own aspect ratio (the Photo primitive reserves the box), and is
+   capped in height so the fields below stay reachable on a phone. */
+.preview {
+  max-inline-size: var(--measure);
+}
+
+.preview > * {
+  max-block-size: 60vh;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.source {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--danger);
+}
+
+.errorIcon {
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actionLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The two real inputs. The buttons above are what a person operates; these carry the platform
+   picker and the camera intent. */
+.fileInput {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}

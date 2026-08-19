@@ -1,0 +1,209 @@
+/**
+ * The first part of the snapshot form: the photo
+ * (`functional/03-snapshots.md` § Photo selection and processing).
+ *
+ * Two separate affordances, because they are two different intentions on a phone: "Take photo"
+ * opens the camera, "Choose from library" opens the picker. Both end in the same place —
+ * `processSelectedFile` in `lib/photo.ts`, the only code in the client that touches a canvas.
+ *
+ * A selection changes the PREVIEW and nothing else. The stored snapshot changes when the person
+ * presses Save and the server answers 2xx, never before, so this component reports its result
+ * upward and stores nothing itself. A file the browser cannot decode produces a photo-specific
+ * error here and leaves the rest of the form untouched.
+ */
+
+import { useEffect, useRef, useState } from 'react';
+import type { ChangeEvent, ReactElement } from 'react';
+import type { PhotoDto } from '@ravifi/shared';
+import { Button, CameraIcon, ImageIcon, MissingPhoto, Photo, Spinner, WarningIcon } from '../../ui';
+import {
+  PHOTO_INPUT_ACCEPT,
+  PhotoProcessingError,
+  processSelectedFile,
+  type SelectedPhoto,
+} from '../../lib/photo';
+import styles from './PhotoPicker.module.css';
+
+export interface PhotoPickerProps {
+  /** Ids inside this section are derived from this, so two forms on one page cannot collide. */
+  idPrefix: string;
+  /** The photo already stored on the snapshot being edited, or `null`. */
+  existing: PhotoDto | null;
+  /** The photo chosen in this session and not yet saved, or `null`. */
+  selected: SelectedPhoto | null;
+  onSelected(photo: SelectedPhoto): void;
+  /** Drops an unsaved selection and goes back to the stored photo. */
+  onCleared(): void;
+  /** A photo-specific error: undecodable file, or the server refusing the image. */
+  error?: string;
+  onError(message: string | null): void;
+  disabled?: boolean;
+  /** Used in the alt text, so the photo is described by the day it belongs to. */
+  dateLabel: string;
+  /** Moves focus to this section when the view was opened specifically to replace the photo. */
+  autoFocus?: boolean;
+}
+
+const GENERIC_FAILURE = 'That image could not be processed. Choose a different photo.';
+
+export function PhotoPicker({
+  idPrefix,
+  existing,
+  selected,
+  onSelected,
+  onCleared,
+  error,
+  onError,
+  disabled = false,
+  dateLabel,
+  autoFocus = false,
+}: PhotoPickerProps): ReactElement {
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const libraryInputRef = useRef<HTMLInputElement>(null);
+  const sectionRef = useRef<HTMLFieldSetElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  // "Replace the photo" is a link from the detail view, so the view it opens moves focus to this
+  // section rather than to a single button: the legend, the state and both affordances are
+  // announced together.
+  useEffect(() => {
+    if (autoFocus) sectionRef.current?.focus();
+  }, [autoFocus]);
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>): Promise<void> {
+    const file = event.target.files?.[0];
+    // The same file chosen twice must fire again: the input is emptied before anything else.
+    event.target.value = '';
+    if (file === undefined) return;
+
+    setBusy(true);
+    onError(null);
+    try {
+      onSelected(await processSelectedFile(file));
+    } catch (failure) {
+      onError(failure instanceof PhotoProcessingError ? failure.message : GENERIC_FAILURE);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const errorId = `${idPrefix}-photo-error`;
+  const statusId = `${idPrefix}-photo-status`;
+  const hasError = error !== undefined && error.length > 0;
+  const describedBy = hasError ? `${statusId} ${errorId}` : statusId;
+
+  const status = selected
+    ? 'New photo ready. It replaces what is stored when you save.'
+    : existing !== null
+      ? 'This is the stored photo. Choosing a new one replaces it when you save.'
+      : 'A photo is required before this snapshot can be saved.';
+
+  return (
+    <fieldset
+      ref={sectionRef}
+      tabIndex={-1}
+      className={styles.section}
+      aria-describedby={describedBy}
+    >
+      <legend className={styles.legend}>
+        Photo<span className={styles.requirement}> (required)</span>
+      </legend>
+
+      <div className={styles.preview}>
+        {selected ? (
+          <Photo
+            src={selected.previewUrl}
+            width={selected.width}
+            height={selected.height}
+            alt={`Preview of the photo selected for ${dateLabel}`}
+            loading="eager"
+          />
+        ) : existing !== null ? (
+          <Photo
+            src={existing.url}
+            width={existing.width}
+            height={existing.height}
+            alt={`The photo stored for ${dateLabel}`}
+            loading="eager"
+          />
+        ) : (
+          <MissingPhoto label="No photo chosen yet" />
+        )}
+      </div>
+
+      <p className={styles.status} id={statusId}>
+        {busy ? (
+          <>
+            <Spinner label="Processing the photo" />
+            <span>Processing the photo…</span>
+          </>
+        ) : (
+          <span>{status}</span>
+        )}
+      </p>
+
+      {selected ? <p className={styles.source}>Chosen file: {selected.sourceName}</p> : null}
+
+      {hasError ? (
+        <p className={styles.error} id={errorId} role="alert">
+          <WarningIcon size={16} className={styles.errorIcon} />
+          <span>{error}</span>
+        </p>
+      ) : null}
+
+      <div className={styles.actions}>
+        <Button
+          variant="quiet"
+          disabled={disabled || busy}
+          onClick={() => cameraInputRef.current?.click()}
+        >
+          <span className={styles.actionLabel}>
+            <CameraIcon size={18} />
+            <span>Take photo</span>
+          </span>
+        </Button>
+        <Button
+          variant="quiet"
+          disabled={disabled || busy}
+          onClick={() => libraryInputRef.current?.click()}
+        >
+          <span className={styles.actionLabel}>
+            <ImageIcon size={18} />
+            <span>Choose from library</span>
+          </span>
+        </Button>
+        {selected && existing !== null ? (
+          <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
+            Keep the stored photo
+          </Button>
+        ) : null}
+      </div>
+
+      {/* Real file inputs, driven by the two buttons above so each intention gets its own control
+          with its own accessible name. They are never the thing a person tabs to. */}
+      <input
+        ref={cameraInputRef}
+        className={styles.fileInput}
+        type="file"
+        accept={PHOTO_INPUT_ACCEPT}
+        capture="environment"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          void handleFile(event);
+        }}
+      />
+      <input
+        ref={libraryInputRef}
+        className={styles.fileInput}
+        type="file"
+        accept={PHOTO_INPUT_ACCEPT}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          void handleFile(event);
+        }}
+      />
+    </fieldset>
+  );
+}

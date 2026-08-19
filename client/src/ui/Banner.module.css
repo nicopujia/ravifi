@@ -1,0 +1,73 @@
+/*
+ * A banner always says what it is in words. Colour reinforces the label; it never replaces it
+ * (functional/08-visual-design-and-theming.md § Legibility and accessibility).
+ */
+
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+
+.icon {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
+.content {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.kind {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+  color: var(--text-secondary);
+}
+
+.title {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-tight);
+}
+
+.message {
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.action {
+  flex: none;
+  align-self: center;
+}
+
+.info,
+.success {
+  background: var(--accent-quiet);
+  border-color: var(--border-subtle);
+}
+
+.warning,
+.offline {
+  background: var(--surface-sunken);
+  border-color: var(--border-strong);
+}
+
+.error {
+  background: var(--danger-quiet);
+  border-color: var(--danger);
+}
+
+.error .kind,
+.error .icon {
+  color: var(--danger);
+}

@@ -1,0 +1,39 @@
+/*
+ * The shared control surface for every text-entry primitive in the kit (TextInput, NumberField,
+ * TimeField, DateField, TextArea). It lives in one CSS Module so an input looks identical
+ * whatever it parses; each primitive keeps its own stylesheet for its own layout.
+ */
+
+.control {
+  inline-size: 100%;
+  min-block-size: var(--touch-target);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  color: var(--control-fg);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  transition: border-color 120ms ease-out;
+}
+
+.control::placeholder {
+  color: var(--text-secondary);
+  opacity: 1;
+}
+
+.control:hover:not(:disabled) {
+  border-color: var(--control-fg);
+}
+
+.control:disabled {
+  background: var(--surface-sunken);
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Errored controls change their border AND are described by the error text below them. */
+.control[aria-invalid='true'] {
+  border-color: var(--danger);
+}

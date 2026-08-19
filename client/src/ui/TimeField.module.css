@@ -1,0 +1,6 @@
+.input {
+  /* A time is a short value: giving it the full column width invites a wrong mental model of the
+     format, so it sits at a width that reads as `m:ss` and no more. */
+  max-inline-size: 9ch;
+  font-variant-numeric: tabular-nums;
+}
