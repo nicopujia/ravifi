@@ -13,6 +13,10 @@ export default defineConfig({
       },
       {
         resolve: { alias: { '@ravifi/shared': sharedSrc } },
+        test: { name: 'design', environment: 'node', include: ['client/src/styles/**/*.test.ts'] },
+      },
+      {
+        resolve: { alias: { '@ravifi/shared': sharedSrc } },
         test: {
           name: 'server',
           environment: 'node',
