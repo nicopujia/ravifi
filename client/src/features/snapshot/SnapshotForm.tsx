@@ -31,6 +31,7 @@ import {
   isValidDateString,
   isWithinProject,
   parseSnapshotFormValues,
+  type DateString,
   type ProjectDto,
   type SnapshotDto,
   type SnapshotFormValues,
@@ -92,6 +93,12 @@ export interface SnapshotFormProps {
   existing: SnapshotDto | null;
   /** The part of the form this view was opened for, from the detail view's owner actions. */
   focus?: 'photo' | 'date' | null;
+  /**
+   * The date a new snapshot opens on when something other than the clock chose it — today's date
+   * otherwise. A milestone reminder's deep link is the one caller (`functional/05`
+   * § Snapshot-independent ritual).
+   */
+  initialDate?: DateString | null;
 }
 
 interface Exit {
@@ -104,6 +111,7 @@ export function SnapshotForm({
   snapshots,
   existing,
   focus = null,
+  initialDate = null,
 }: SnapshotFormProps): ReactElement {
   const navigate = useNavigate();
   const invalidateProgress = useInvalidateProgress();
@@ -114,7 +122,7 @@ export function SnapshotForm({
 
   const [pristine] = useState<SnapshotFormValues>(() =>
     existing === null
-      ? formValuesForNewSnapshot(initialSnapshotDate(project, todayLocalDate()))
+      ? formValuesForNewSnapshot(initialSnapshotDate(project, initialDate ?? todayLocalDate()))
       : formValuesForSnapshot(existing),
   );
   const [values, setValues] = useState<SnapshotFormValues>(pristine);

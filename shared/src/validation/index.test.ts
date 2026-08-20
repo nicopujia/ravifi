@@ -342,6 +342,19 @@ describe('projectInputSchema', () => {
     }
   });
 
+  it('rejects a range whose last day leaves the calendar instead of throwing later', () => {
+    // Every stated rule of `functional/02` § Project setup is satisfied — a name, a valid start
+    // date, a positive whole-number duration — and `projectRange` still cannot express the last
+    // day, so accepting it would turn the next read of the project into a 500.
+    expect(
+      issuesOf(projectInputSchema, { name: 'Ravifi', startDate: '9999-12-31', durationDays: 300 }),
+    ).toEqual({ durationDays: 'duration_invalid' });
+    expect(
+      parsed(projectInputSchema, { name: 'Ravifi', startDate: '9999-12-31', durationDays: 1 })
+        .durationDays,
+    ).toBe(1);
+  });
+
   it('rejects durations below 1, above 36500, or non-integer', () => {
     for (const durationDays of [0, -1, 1.5, 36501, '300', Number.NaN]) {
       expect(

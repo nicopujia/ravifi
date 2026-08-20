@@ -1,8 +1,10 @@
-/* A router link that has to read as a button: the shape comes from Button.module.css, this file
-   only removes the link affordances that would look wrong on a control. */
+/* A router link that has to read as a button: the shape AND the colors come from
+   Button.module.css, this file only removes the link affordances that would look wrong on a
+   control. It must never declare `color`: this stylesheet is emitted after Button.module.css, so
+   any color here would beat `.primary`/`.danger` and put --text-primary on the accent fill
+   (functional/08-visual-design-and-theming.md § Legibility and accessibility). */
 .link {
   text-decoration: none;
-  color: inherit;
 }
 
 .link:hover {

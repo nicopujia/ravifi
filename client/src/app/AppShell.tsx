@@ -28,6 +28,7 @@ import {
   TimelineIcon,
   cx,
 } from '../ui';
+import { usePushTimeZoneReport } from '../lib/push';
 import { OfflineBanner } from './OfflineBanner';
 import { RouteFallback } from './RouteFallback';
 import styles from './AppShell.module.css';
@@ -167,6 +168,12 @@ const APP_DESTINATIONS: Destination[] = [
 ];
 
 export function AppShell(): ReactElement {
+  // Every signed-in route renders inside this frame, so this is where "on every app start" is
+  // honest: an installation that moved time zone reports the new one whichever screen the PWA
+  // opens on, not only when its owner happens to visit /settings/reminders
+  // (`functional/05` § Delivery time and local time, `architecture/09` § Installation identity).
+  usePushTimeZoneReport();
+
   return (
     <div className={styles.shell}>
       <SkipLink />

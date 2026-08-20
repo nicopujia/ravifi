@@ -15,9 +15,8 @@
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { buildChartSeries, type ChartDefinition } from '@ravifi/shared';
-import { EmptyState } from '../../ui';
 import { LineChart } from '../../charts';
-import { useIsOwner, useViewer } from '../../lib/viewer';
+import { useViewer } from '../../lib/viewer';
 import { CHART_EMPTY_MESSAGE, X_LABEL, chartCaption, toChartSeries } from './chartModel';
 import styles from './ChartsView.module.css';
 
@@ -48,7 +47,6 @@ function ChartPanel({ definition }: { definition: ChartDefinition }): ReactEleme
 
 export function ChartsView(): ReactElement {
   const viewer = useViewer();
-  const isOwner = useIsOwner();
   const { project, snapshots } = viewer;
 
   const definitions = useMemo(() => buildChartSeries(snapshots, project), [snapshots, project]);
@@ -63,21 +61,17 @@ export function ChartsView(): ReactElement {
         </p>
       </header>
 
-      {snapshots.length === 0 ? (
-        <EmptyState title="No measurements to chart yet">
-          <p>
-            {isOwner
-              ? 'Charts are drawn from the snapshots in this journal. The first measurement you record appears here as a point.'
-              : 'This journal holds no snapshots, so there is nothing to chart.'}
-          </p>
-        </EmptyState>
-      ) : (
-        <div className={styles.charts}>
-          {definitions.map((definition) => (
-            <ChartPanel key={definition.id} definition={definition} />
-          ))}
-        </div>
-      )}
+      {/* All five, always. `functional/04` § Automatic charts describes the view as "one
+          automatically generated line chart for each numeric category" and gives the no-data case
+          to the METRIC — "a metric with no points displays a restrained no-data state" — not to
+          the page; a view-level empty state is prescribed for Compare and deliberately not for
+          Charts. An empty journal is simply five charts each saying nothing is recorded yet, the
+          same thing a journal of value-less snapshots already showed. */}
+      <div className={styles.charts}>
+        {definitions.map((definition) => (
+          <ChartPanel key={definition.id} definition={definition} />
+        ))}
+      </div>
     </section>
   );
 }

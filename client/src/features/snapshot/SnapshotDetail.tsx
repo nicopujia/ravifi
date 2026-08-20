@@ -1,8 +1,10 @@
 /**
  * One snapshot, as it is read (`functional/03-snapshots.md` § Viewing, editing, and deleting).
  *
- * The order is the product's information hierarchy: the photograph, then the project day and the
- * calendar date, then the measurements that were actually taken, then the notes.
+ * The order is the product's information hierarchy, and the JSX order IS that order: the
+ * photograph first, then the project day and the calendar date, then the measurements that were
+ * actually taken, then the notes and the secondary actions
+ * (`functional/04-progress-views.md` § Snapshot detail, `functional/08` § Information hierarchy).
  *
  * It is written once for both viewers. The project comes from the {@link useViewer} context, so a
  * public profile renders exactly this component, and owner-only actions arrive as the `actions`
@@ -42,10 +44,6 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
 
   return (
     <article className={styles.detail}>
-      <SnapshotHeader title={dayLabel} actions={actions}>
-        <p>{dateLabel}</p>
-      </SnapshotHeader>
-
       <div className={styles.photo}>
         {snapshot.photo === null ? (
           <MissingPhoto label="No photo — this entry came from an import" />
@@ -59,6 +57,10 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
           />
         )}
       </div>
+
+      <SnapshotHeader title={dayLabel} actions={actions}>
+        <p>{dateLabel}</p>
+      </SnapshotHeader>
 
       <section className={styles.section} aria-labelledby={`${snapshot.id}-measurements`}>
         <h2 className={styles.sectionTitle} id={`${snapshot.id}-measurements`}>

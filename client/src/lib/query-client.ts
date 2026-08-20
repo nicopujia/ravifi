@@ -25,6 +25,13 @@ export function createQueryClient(): QueryClient {
       },
       mutations: {
         retry: false,
+        // `networkMode: 'always'` (TanStack's default is 'online') is what keeps the promise in
+        // the doc comment above. Left on 'online', an offline mutation is never sent, sits in the
+        // cache as `isPaused` with no error, and is replayed by `resumePausedMutations()` when the
+        // connection returns — an offline queue, which `functional/06` § Connectivity and offline
+        // state forbids. On 'always' the request is attempted, `api.ts` rejects it immediately
+        // with a NetworkError, and the caller shows a visible failure.
+        networkMode: 'always',
       },
     },
   });

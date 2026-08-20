@@ -374,12 +374,23 @@ describe('import', () => {
         [snapshotRow('2025-01-02')],
         [projectRow('A', '2025-01-01', 100), projectRow('B', '2025-01-01', 100)],
         [projectRow('', '2025-01-01', 100)],
+        // A positive whole-number duration whose last day leaves the representable calendar. It
+        // satisfies every rule `functional/07` § Project-row validation states and is still an
+        // invalid project row, so it must be reported as one — never as a 500.
+        [projectRow('A', '2025-01-01', 99_999_999)],
+        [projectRow('A', '9999-12-31', 2)],
       ]) {
         const response = await postPreview(t, account, buildCsv(records));
         expect(response.statusCode).toBe(422);
         reasons.push((response.json().error as { details: { reason: string } }).details.reason);
       }
-      expect(reasons).toEqual(['project_row_missing', 'project_row_duplicated', 'project_row_invalid']);
+      expect(reasons).toEqual([
+        'project_row_missing',
+        'project_row_duplicated',
+        'project_row_invalid',
+        'project_row_invalid',
+        'project_row_invalid',
+      ]);
     });
 
     it('rejects a ZIP with no root snapshots.csv, and an empty upload', async () => {

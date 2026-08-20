@@ -226,6 +226,23 @@ describe('parseProjectRow', () => {
     ).toBe(1);
   });
 
+  it('rejects a duration whose last day leaves the representable calendar', () => {
+    // `functional/07` § Project-row validation makes an invalid project row a FILE-LEVEL error.
+    // A duration like this passes "positive whole number" and still describes a project whose
+    // range cannot be computed, so it has to be an issue here rather than a crash in the preview.
+    const issues = expectIssues(
+      parseProjectRow(withOverrides(valid, { project_duration_days: '99999999' })),
+    );
+    expect(codesOf(issues)).toContain('project_duration_invalid');
+
+    const late = expectIssues(
+      parseProjectRow(
+        withOverrides(valid, { project_start_date: '9999-12-31', project_duration_days: '2' }),
+      ),
+    );
+    expect(codesOf(late)).toContain('project_duration_invalid');
+  });
+
   it('rejects a project row that carries snapshot data', () => {
     const issues = expectIssues(
       parseProjectRow(withOverrides(valid, { snapshot_date: '2026-09-12', pull_ups: '4' })),

@@ -14,6 +14,8 @@
 import {
   compareDates,
   formatDateString,
+  isValidDateString,
+  isWithinProject,
   reps,
   runTime,
   type DateString,
@@ -79,6 +81,21 @@ export function initialSnapshotDate(project: ProjectDto, today: DateString): Dat
   if (compareDates(today, project.firstDate) < 0) return project.firstDate;
   if (compareDates(today, project.lastDate) > 0) return project.lastDate;
   return today;
+}
+
+/**
+ * The date a `/snapshots/new?date=` deep link asks for, or `null`.
+ *
+ * Every milestone push carries `?date=<milestone>` (`architecture/09` § Notification payload)
+ * because `functional/05` § Snapshot-independent ritual requires activating the notification to
+ * open Ravifi at *the milestone date's* snapshot flow — not at whatever day it happens to be when
+ * the notification is finally tapped, which can be hours or days later. A link that is malformed
+ * or points outside the project is ignored rather than trusted: it is a URL, so anyone can type
+ * one.
+ */
+export function deepLinkSnapshotDate(project: ProjectDto, raw: string | null): DateString | null {
+  if (raw === null || !isValidDateString(raw)) return null;
+  return isWithinProject(raw, project) ? raw : null;
 }
 
 /** A stored snapshot as the raw strings the inputs hold. `null` is blank, and `0` is `'0'`. */

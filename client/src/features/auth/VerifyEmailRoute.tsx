@@ -244,7 +244,16 @@ export default function VerifyEmailRoute(): ReactElement {
             <Link to="/sign-in">Sign in</Link> or{' '}
             <Link to="/create-account">create an account</Link>.
           </p>
-        ) : undefined
+        ) : (
+          // Verification withholds the project and its snapshots, never the account controls
+          // themselves (`functional/02` § Authentication, § Account deletion). This is the page an
+          // unverified account is held on, so it is the page that has to offer the way out —
+          // otherwise signing out on a shared device would mean clearing cookies.
+          <p>
+            Not your account, or done with this device?{' '}
+            <Link to="/settings">Go to settings</Link> to sign out or delete it.
+          </p>
+        )
       }
     >
       <div className={authStyles.body}>

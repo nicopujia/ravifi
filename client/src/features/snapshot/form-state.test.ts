@@ -3,6 +3,7 @@ import type { ProjectDto, SnapshotDto, SnapshotInput } from '@ravifi/shared';
 import {
   buildSnapshotFormData,
   conflictingSnapshot,
+  deepLinkSnapshotDate,
   formValuesForNewSnapshot,
   formValuesForSnapshot,
   initialSnapshotDate,
@@ -60,6 +61,26 @@ describe('initialSnapshotDate', () => {
 
   it('uses the last day when today follows the project', () => {
     expect(initialSnapshotDate(project, '2030-01-01')).toBe('2028-09-26');
+  });
+});
+
+describe('deepLinkSnapshotDate', () => {
+  // `functional/05` § Snapshot-independent ritual: activating the notification opens Ravifi at the
+  // MILESTONE date's snapshot flow. Push delivery may be delayed and a notification can sit in the
+  // tray for days, so the date in the link — not today — is what the flow opens on.
+  it('accepts a milestone date inside the project', () => {
+    expect(deepLinkSnapshotDate(project, '2026-04-10')).toBe('2026-04-10');
+    expect(deepLinkSnapshotDate(project, project.firstDate)).toBe(project.firstDate);
+    expect(deepLinkSnapshotDate(project, project.lastDate)).toBe(project.lastDate);
+  });
+
+  it('ignores a missing, malformed or out-of-project date rather than trusting the URL', () => {
+    expect(deepLinkSnapshotDate(project, null)).toBeNull();
+    expect(deepLinkSnapshotDate(project, '')).toBeNull();
+    expect(deepLinkSnapshotDate(project, 'tomorrow')).toBeNull();
+    expect(deepLinkSnapshotDate(project, '2026-02-30')).toBeNull();
+    expect(deepLinkSnapshotDate(project, '2025-12-31')).toBeNull();
+    expect(deepLinkSnapshotDate(project, '2028-09-27')).toBeNull();
   });
 });
 

@@ -177,7 +177,15 @@ export function ProjectEditForm({
       setSaved(true);
     } catch (error) {
       if (error instanceof ApiError && error.code === 'project_range_conflict') {
-        setBlockingDates(blockingDatesOf(error));
+        // The contract's fixed code list has no "this account already has a project" code, so
+        // `POST /api/project` reports that with this code and an EMPTY `blockingDates`. Only the
+        // rejection `functional/02` § Editing the active project describes — existing snapshots
+        // outside the proposed range — names dates, so only that one gets the banner that names
+        // them; anything else shows the sentence the server actually sent, rather than
+        // "These 0 snapshots fall outside the range you asked for:" above an empty list.
+        const dates = blockingDatesOf(error);
+        if (dates.length > 0) setBlockingDates(dates);
+        else setFormError(messageForApiError(error));
       } else if (error instanceof ApiError && error.fields) {
         setFieldErrors(error.fields);
         setFormError(messageForApiError(error));

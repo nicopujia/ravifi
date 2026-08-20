@@ -187,6 +187,18 @@ export function messageForApiError(error: unknown): string {
       if (only !== undefined) return messageForFieldCode(only);
     }
 
+    // A `project_range_conflict` normally names the snapshot dates that block the range. `POST
+    // /api/project` reuses the code with an EMPTY `blockingDates` for the other 409 the contract
+    // gives that route — the account already has a project (`architecture/04` § Project) — and
+    // that is a different sentence, not a range problem: `functional/02` § Project setup says an
+    // account has one active project and Ravifi does not create additional concurrent ones.
+    if (error.code === 'project_range_conflict') {
+      const blocking = error.details?.['blockingDates'];
+      if (Array.isArray(blocking) && blocking.length === 0) {
+        return 'This account already has an active project. Ravifi keeps one project per account.';
+      }
+    }
+
     if (error.code === 'import_file_invalid') {
       const reason = error.details?.['reason'];
       if (typeof reason === 'string' && hasFieldMessage(reason)) {

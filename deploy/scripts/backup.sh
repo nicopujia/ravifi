@@ -45,9 +45,12 @@ echo "==> prune (14 daily, 8 weekly, 6 monthly)"
 prune() {
   local dir="$1" pattern="$2"
   # Keep: the 14 most recent, plus Sunday copies for 8 weeks, plus 1st-of-month for 6 months.
+  # `ls -1d` is load-bearing: the photo backups are per-day DIRECTORIES, and without -d ls prints
+  # their contents instead of their paths, so nothing in backups/photos would ever be pruned and
+  # a deleted account's photos would outlive the retention published at /docs/data-retention.
   local keep; keep="$(mktemp)"
-  ls -1 "$dir"/$pattern 2>/dev/null | sort | tail -14 >> "$keep" || true
-  ls -1 "$dir"/$pattern 2>/dev/null | while read -r f; do
+  ls -1d "$dir"/$pattern 2>/dev/null | sort | tail -14 >> "$keep" || true
+  ls -1d "$dir"/$pattern 2>/dev/null | while read -r f; do
     local d; d="$(basename "$f" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' || true)"
     [ -n "$d" ] || continue
     local dw; dw="$(date -u -d "$d" +%u)"; local dm; dm="$(date -u -d "$d" +%d)"
@@ -56,7 +59,7 @@ prune() {
     if [ "$dm" = "01" ] && [ "$age" -le 186 ]; then echo "$f" >> "$keep"; fi
   done
   sort -u "$keep" -o "$keep"
-  ls -1 "$dir"/$pattern 2>/dev/null | while read -r f; do
+  ls -1d "$dir"/$pattern 2>/dev/null | while read -r f; do
     grep -qxF "$f" "$keep" || { echo "prune $f"; rm -rf "$f"; }
   done
   rm -f "$keep"

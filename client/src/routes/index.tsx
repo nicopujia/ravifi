@@ -8,6 +8,7 @@
  *    and the auth flow; `AppShell` for the signed-in app; `PublicShell` for a public profile.
  * 2. **What a route requires.** The guards are nested layout routes, so the requirement of every
  *    view is readable from this file: session, then a verified email, then an active project.
+ *    Sign-out and account deletion stop at the first step: they belong to anyone who is signed in.
  *
  * Every view is loaded lazily, which is what keeps the landing page, the docs pages and the public
  * profile from carrying the signed-in app's code. The frames provide the Suspense boundary.
@@ -98,6 +99,23 @@ export const routes: RouteObject[] = [
         element: <RequireSession />,
         children: [
           {
+            // The two settings a signed-in person has BEFORE verification.
+            //
+            // `functional/02` § Authentication lists sign-out among what Ravifi provides, and
+            // § Account deletion gives "an authenticated user" the right to delete their own
+            // account; neither is conditioned on a verified email. Verification only withholds
+            // creating or storing a project, snapshots and photos (§ Registration and
+            // verification), and registration signs the account in unverified — so behind
+            // RequireVerified the normal post-registration state has no way out of a shared
+            // device except clearing cookies. The server was already written this way: both
+            // POST /api/auth/sign-out and POST /api/account/delete require a session only.
+            element: <AppShell />,
+            children: [
+              { path: 'settings', element: <SettingsIndexRoute /> },
+              { path: 'settings/account', element: <AccountSettingsRoute /> },
+            ],
+          },
+          {
             element: <RequireVerified />,
             children: [
               {
@@ -107,6 +125,19 @@ export const routes: RouteObject[] = [
                 children: [{ path: 'setup', element: <SetupRoute /> }],
               },
               {
+                // Verified settings that do NOT presuppose an active project. Behind
+                // RequireProject an account with no project is bounced to /setup, where neither
+                // exists — and `functional/02` § Project setup lets a compatible import ESTABLISH
+                // the project, so requiring a project to reach the importer would make that path
+                // unreachable.
+                element: <AppShell />,
+                children: [
+                  { path: 'settings/profile', element: <ProfileSettingsRoute /> },
+                  { path: 'settings/portability', element: <PortabilityRoute /> },
+                ],
+              },
+              {
+                // Everything that reads or writes the active project's data.
                 element: <RequireProject />,
                 children: [
                   {
@@ -118,12 +149,8 @@ export const routes: RouteObject[] = [
                       { path: 'snapshots/:date/edit', element: <EditSnapshotRoute /> },
                       { path: 'compare', element: <CompareRoute /> },
                       { path: 'charts', element: <ChartsRoute /> },
-                      { path: 'settings', element: <SettingsIndexRoute /> },
                       { path: 'settings/project', element: <ProjectSettingsRoute /> },
-                      { path: 'settings/profile', element: <ProfileSettingsRoute /> },
                       { path: 'settings/reminders', element: <RemindersSettingsRoute /> },
-                      { path: 'settings/portability', element: <PortabilityRoute /> },
-                      { path: 'settings/account', element: <AccountSettingsRoute /> },
                     ],
                   },
                 ],

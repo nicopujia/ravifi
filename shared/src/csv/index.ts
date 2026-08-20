@@ -18,7 +18,11 @@
  * `architecture/03-shared-domain-core.md` § csv/).
  */
 
-import { isValidDateString, type DateString } from '../calendar/index.js';
+import {
+  isRepresentableProjectRange,
+  isValidDateString,
+  type DateString,
+} from '../calendar/index.js';
 import { reps, runTime, weightKg, type Codec } from '../metrics/index.js';
 
 /** The only schema version Ravifi accepts. A breaking change gets a new value, never new v1 rules. */
@@ -426,6 +430,17 @@ export function parseProjectRow(record: Record<string, string>): RowParseResult<
     !Number.isSafeInteger(durationDays) ||
     durationDays < 1
   ) {
+    issues.push({
+      field: fieldFor(COLUMN.projectDurationDays),
+      code: 'project_duration_invalid',
+    });
+  }
+
+  // A duration can be a positive whole number and still describe a project whose last day is off
+  // the end of the calendar. `functional/07` § Project-row validation makes an invalid project row
+  // a file-level error, so it is rejected here rather than crashing the preview when the range is
+  // computed.
+  if (issues.length === 0 && !isRepresentableProjectRange({ startDate, durationDays })) {
     issues.push({
       field: fieldFor(COLUMN.projectDurationDays),
       code: 'project_duration_invalid',

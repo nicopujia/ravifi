@@ -57,7 +57,7 @@ export function TimelineView({ actions, emptyAction }: TimelineViewProps): React
         >
           <p>
             {isOwner
-              ? 'The first snapshot begins the journal: a photo, the day it was taken, and whichever measurements you tested that day. Nothing is required except the date.'
+              ? 'The first snapshot begins the journal: a photo, the day it was taken, and whichever measurements you tested that day. Only the photo and the date are required.'
               : 'Nothing has been recorded in this project so far.'}
           </p>
         </EmptyState>

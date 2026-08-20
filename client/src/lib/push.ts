@@ -136,21 +136,100 @@ function messageForPushError(error: unknown): string {
 }
 
 /* ------------------------------------------------------------------ *
- * The hook
+ * The hooks
  * ------------------------------------------------------------------ */
+
+/**
+ * Endpoints whose time zone has already been reported in this browsing session, keyed by endpoint.
+ *
+ * It is module-level because two hooks now share the fact — {@link usePushTimeZoneReport}, which
+ * may be mounted on any signed-in screen, and {@link usePushEnablement}, which sends the zone with
+ * the subscribe request — and "already reported" is a property of the installation, not of a
+ * component instance.
+ */
+const reportedZones = new Map<string, string>();
+
+/**
+ * Whether this app start owes the server a time-zone report for the installation it is running on.
+ *
+ * Pure so the rule is testable without a browser: only an *enabled* installation is scheduled at
+ * all, only a genuinely different zone is worth a request, and each zone is reported once per
+ * session per endpoint.
+ */
+export function shouldReportTimeZone(
+  derived: { state: PushState; record: PushSubscriptionDto | null },
+  timeZone: string,
+  reported: ReadonlyMap<string, string> = reportedZones,
+): boolean {
+  const record = derived.record;
+  if (!record || derived.state !== 'enabled') return false;
+  if (record.timeZone === timeZone) return false;
+  return reported.get(record.endpoint) !== timeZone;
+}
+
+/**
+ * Report this installation's time zone to the server on app start, and return it.
+ *
+ * `functional/05` § Delivery time and local time: an enabled installation's notifications follow
+ * the zone that installation is *currently* in, and Ravifi has to notice when it changes.
+ * `architecture/09` § Installation identity fixes the mechanism — "the client reports it on
+ * subscribe and on every app start" — so this cannot live only on the reminders settings screen:
+ * a person who moves time zones and then uses nothing but the timeline would keep getting the
+ * 8:00 AM push in the zone they left. {@link AppShell} mounts it once for every signed-in route,
+ * and {@link usePushEnablement} calls it so the settings screen behaves exactly as before.
+ *
+ * A browser that cannot hold a subscription at all (not installed, unsupported, permission not
+ * granted) has nothing to reconcile and asks the server nothing.
+ */
+export function usePushTimeZoneReport(): string {
+  const queryClient = useQueryClient();
+  const timeZone = useMemo(resolveTimeZone, []);
+  const [couldBeSubscribed] = useState(() => synchronousState() === null);
+  const subscriptions = usePushSubscriptions({ enabled: couldBeSubscribed }).data;
+
+  const invalidateSubscriptions = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.pushSubscriptions });
+  }, [queryClient]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function reportTimeZone(): Promise<void> {
+      const derived = await deriveState(subscriptions);
+      if (cancelled) return;
+      const record = derived.record;
+      if (!shouldReportTimeZone(derived, timeZone) || !record) return;
+      reportedZones.set(record.endpoint, timeZone);
+      try {
+        await api.patch<PushSubscriptionResponse>(`/api/push/subscriptions/${record.id}`, {
+          timeZone,
+        });
+        await invalidateSubscriptions();
+      } catch {
+        // A failed time-zone report is not something to interrupt the person with; the schedule
+        // keeps using the stored zone until the next start.
+        reportedZones.delete(record.endpoint);
+      }
+    }
+
+    void reportTimeZone();
+    return () => {
+      cancelled = true;
+    };
+  }, [invalidateSubscriptions, subscriptions, timeZone]);
+
+  return timeZone;
+}
 
 export function usePushEnablement(): PushEnablement {
   const queryClient = useQueryClient();
   const subscriptionsQuery = usePushSubscriptions();
   const subscriptions = subscriptionsQuery.data;
 
-  const timeZone = useMemo(resolveTimeZone, []);
+  const timeZone = usePushTimeZoneReport();
   const [state, setState] = useState<PushState>(() => synchronousState() ?? 'disabled');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  /** Endpoints whose time zone has already been reported this session. */
-  const reportedZones = useRef(new Map<string, string>());
 
   // `refresh`, `enable` and `disable` are stable identities a caller can safely put in an effect,
   // so the query handle and its data are read through refs rather than through dependencies.
@@ -181,39 +260,6 @@ export function usePushEnablement(): PushEnablement {
   useEffect(() => {
     void apply(subscriptions);
   }, [apply, subscriptions]);
-
-  /**
-   * Report this installation's time zone on app start. A person who travels or moves keeps the
-   * same subscription, and only the client knows the new zone.
-   */
-  useEffect(() => {
-    let cancelled = false;
-
-    async function reportTimeZone(): Promise<void> {
-      const derived = await deriveState(subscriptions);
-      if (cancelled) return;
-      const record = derived.record;
-      if (!record || derived.state !== 'enabled') return;
-      if (record.timeZone === timeZone) return;
-      if (reportedZones.current.get(record.endpoint) === timeZone) return;
-      reportedZones.current.set(record.endpoint, timeZone);
-      try {
-        await api.patch<PushSubscriptionResponse>(`/api/push/subscriptions/${record.id}`, {
-          timeZone,
-        });
-        await invalidateSubscriptions();
-      } catch {
-        // A failed time-zone report is not something to interrupt the person with; the schedule
-        // keeps using the stored zone until the next start.
-        reportedZones.current.delete(record.endpoint);
-      }
-    }
-
-    void reportTimeZone();
-    return () => {
-      cancelled = true;
-    };
-  }, [invalidateSubscriptions, subscriptions, timeZone]);
 
   const enable = useCallback(async () => {
     setBusy(true);
@@ -276,7 +322,7 @@ export function usePushEnablement(): PushEnablement {
         );
       }
 
-      reportedZones.current.set(subscription.endpoint, timeZone);
+      reportedZones.set(subscription.endpoint, timeZone);
       await invalidateSubscriptions();
       await refresh();
     } catch (caught) {
@@ -304,7 +350,7 @@ export function usePushEnablement(): PushEnablement {
 
       if (record) await api.del(`/api/push/subscriptions/${record.id}`);
       if (subscription) await subscription.unsubscribe();
-      if (endpoint) reportedZones.current.delete(endpoint);
+      if (endpoint) reportedZones.delete(endpoint);
 
       await invalidateSubscriptions();
       await refresh();

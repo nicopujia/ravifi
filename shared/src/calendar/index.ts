@@ -199,6 +199,27 @@ export function projectRange(project: ProjectCalendar): ProjectRange {
 }
 
 /**
+ * True when a project's whole inclusive range can be written as `DateString`s.
+ *
+ * The calendar is representable from `0000-01-01` to `9999-12-31`, so a start
+ * date near the end of it plus a long enough duration describes a last date
+ * that does not exist as a `DateString`. {@link projectRange} throws for such a
+ * project, which is right for a domain invariant and wrong for untrusted input:
+ * a validator has to be able to *ask* rather than to catch. Both the project
+ * form and the CSV project row use this so an unusable range is a normal
+ * rejection, never a 500.
+ */
+export function isRepresentableProjectRange(project: {
+  startDate: string;
+  durationDays: number;
+}): boolean {
+  const { startDate, durationDays } = project;
+  if (!Number.isInteger(durationDays) || durationDays < 1) return false;
+  if (!isValidDateString(startDate)) return false;
+  return toEpochDay(startDate) + durationDays - 1 <= MAX_EPOCH_DAY;
+}
+
+/**
  * The 1-based project day of a calendar date: `date - startDate + 1`.
  *
  * The result is **not** clamped to the project: dates before Day 1 yield zero

@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -14,6 +15,13 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    // Plain Node scripts — the deploy helpers and the e2e server launcher — run outside any
+    // bundler, so `process`, `console`, `fetch` and friends are real globals rather than undefined
+    // names. Nothing else in the repo is a bare .mjs.
+    files: ['**/*.mjs'],
+    languageOptions: { globals: globals.node },
+  },
   {
     languageOptions: { ecmaVersion: 2023, sourceType: 'module' },
     rules: {

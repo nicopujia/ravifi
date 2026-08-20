@@ -196,6 +196,34 @@ describe('messageForApiError', () => {
     expect(message).toContain('snapshots.csv');
   });
 
+  it('separates "one project per account" from a real range conflict', () => {
+    // `POST /api/project` reuses `project_range_conflict` with an empty `blockingDates` for the
+    // "this account already has a project" 409 (`architecture/04` § Project). That is not a range
+    // problem, and telling someone that snapshots block a range they never asked to change is
+    // false: `functional/02` § Editing the active project reserves that rejection for existing
+    // snapshots outside a proposed range.
+    const existing = messageForApiError(
+      new ApiError({
+        status: 409,
+        code: 'project_range_conflict',
+        message: 'x',
+        details: { blockingDates: [] },
+      }),
+    );
+    expect(existing).toContain('already has an active project');
+    expect(existing.toLowerCase()).not.toContain('snapshot');
+
+    const conflict = messageForApiError(
+      new ApiError({
+        status: 409,
+        code: 'project_range_conflict',
+        message: 'x',
+        details: { blockingDates: ['2026-01-05'] },
+      }),
+    );
+    expect(conflict.toLowerCase()).toContain('snapshots');
+  });
+
   it('describes a network failure as unreachable, never as a rejection or a save', () => {
     const message = messageForApiError(new NetworkError());
     expect(message).toContain('cannot reach the server');

@@ -17,6 +17,12 @@
   max-block-size: 75vh;
 }
 
+/* The header sizes its own bottom margin for sitting at the top of a page; here it sits inside a
+   flex column that already spaces its children, so the margin would double the gap. */
+.detail > header {
+  margin-block-end: 0;
+}
+
 .section {
   display: flex;
   flex-direction: column;

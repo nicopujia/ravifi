@@ -76,14 +76,22 @@ export function usePublicProfile(username: string): UseQueryResult<PublicProfile
   });
 }
 
-/** `GET /api/push/subscriptions` — the installations this account has registered. */
-export function usePushSubscriptions(): UseQueryResult<PushSubscriptionDto[]> {
+/**
+ * `GET /api/push/subscriptions` — the installations this account has registered.
+ *
+ * `enabled` exists for the app-start time-zone report, which runs on every signed-in screen: a
+ * browser that cannot hold a subscription has nothing to reconcile, so it asks nothing.
+ */
+export function usePushSubscriptions(
+  options: { enabled?: boolean } = {},
+): UseQueryResult<PushSubscriptionDto[]> {
   return useQuery({
     queryKey: QUERY_KEYS.pushSubscriptions,
     queryFn: async () => {
       const response = await api.get<PushSubscriptionsResponse>('/api/push/subscriptions');
       return response.subscriptions;
     },
+    enabled: options.enabled ?? true,
   });
 }
 

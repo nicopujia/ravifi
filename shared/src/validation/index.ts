@@ -17,7 +17,7 @@
 import { z } from 'zod';
 
 import type { ConflictPolicy, ProjectInput, SnapshotInput } from '../api/index.js';
-import { isValidDateString } from '../calendar/index.js';
+import { isRepresentableProjectRange, isValidDateString } from '../calendar/index.js';
 import {
   isCanonicalWeight,
   reps,
@@ -261,19 +261,39 @@ export function parseSnapshotFormValues(raw: SnapshotFormValues): SnapshotFormPa
  * Project input (`functional/02` § Project setup)
  * ------------------------------------------------------------------ */
 
-export const projectInputSchema: z.ZodType<ProjectInput> = z.object({
-  name: z
-    .string({ required_error: 'project_name_required', invalid_type_error: 'project_name_required' })
-    .trim()
-    .min(1, { message: 'project_name_required' })
-    .max(PROJECT_NAME_MAX_LENGTH, { message: 'project_name_too_long' }),
-  startDate: dateField,
-  durationDays: z
-    .number({ required_error: 'duration_invalid', invalid_type_error: 'duration_invalid' })
-    .int({ message: 'duration_invalid' })
-    .min(1, { message: 'duration_invalid' })
-    .max(DURATION_MAX_DAYS, { message: 'duration_invalid' }),
-});
+export const projectInputSchema: z.ZodType<ProjectInput> = z
+  .object({
+    name: z
+      .string({
+        required_error: 'project_name_required',
+        invalid_type_error: 'project_name_required',
+      })
+      .trim()
+      .min(1, { message: 'project_name_required' })
+      .max(PROJECT_NAME_MAX_LENGTH, { message: 'project_name_too_long' }),
+    startDate: dateField,
+    durationDays: z
+      .number({ required_error: 'duration_invalid', invalid_type_error: 'duration_invalid' })
+      .int({ message: 'duration_invalid' })
+      .min(1, { message: 'duration_invalid' })
+      .max(DURATION_MAX_DAYS, { message: 'duration_invalid' }),
+  })
+  // Both fields can be individually valid and still describe a last day off the end of the
+  // calendar — a start date late in year 9999 plus any duration. `projectRange` throws for such a
+  // project, so it has to be a rejection here rather than a 500 later.
+  .superRefine((value, ctx) => {
+    // Zod still runs a refinement over a "dirty" object, so a field that already reported its own
+    // problem must not also collect this one.
+    if (!isValidDateString(value.startDate)) return;
+    if (!Number.isInteger(value.durationDays)) return;
+    if (value.durationDays < 1 || value.durationDays > DURATION_MAX_DAYS) return;
+    if (isRepresentableProjectRange(value)) return;
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['durationDays'],
+      message: 'duration_invalid',
+    });
+  });
 
 /* ------------------------------------------------------------------ *
  * Identity (`functional/02` § Registration and verification)

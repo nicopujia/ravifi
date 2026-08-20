@@ -12,6 +12,7 @@ import {
   milestoneDays,
   parseDateString,
   projectDay,
+  isRepresentableProjectRange,
   projectRange,
   snapshotsOutsideRange,
   toEpochDay,
@@ -218,6 +219,30 @@ describe('compareDates', () => {
   it('sorts a list chronologically', () => {
     const sorted = ['2027-01-01', '2026-08-24', '2026-12-31', '2026-08-25'].sort(compareDates);
     expect(sorted).toEqual(['2026-08-24', '2026-08-25', '2026-12-31', '2027-01-01']);
+  });
+});
+
+describe('isRepresentableProjectRange', () => {
+  it('accepts an ordinary project', () => {
+    expect(isRepresentableProjectRange(ownerProject)).toBe(true);
+    expect(isRepresentableProjectRange({ startDate: '2026-08-24', durationDays: 1 })).toBe(true);
+  });
+
+  it('rejects a range whose last day leaves the representable calendar', () => {
+    // Both fields are individually fine — a valid ISO start date and a positive whole-number
+    // duration — and `projectRange` still cannot express the last day. Callers that validate
+    // untrusted input have to be able to ask rather than to catch, or such a file answers 500.
+    expect(isRepresentableProjectRange({ startDate: '9999-12-31', durationDays: 2 })).toBe(false);
+    expect(isRepresentableProjectRange({ startDate: '2026-01-01', durationDays: 99_999_999 })).toBe(
+      false,
+    );
+    expect(isRepresentableProjectRange({ startDate: '9999-12-31', durationDays: 1 })).toBe(true);
+  });
+
+  it('rejects what projectRange would refuse anyway', () => {
+    expect(isRepresentableProjectRange({ startDate: '2026-08-24', durationDays: 0 })).toBe(false);
+    expect(isRepresentableProjectRange({ startDate: '2026-08-24', durationDays: 1.5 })).toBe(false);
+    expect(isRepresentableProjectRange({ startDate: '2026-02-30', durationDays: 10 })).toBe(false);
   });
 });
 

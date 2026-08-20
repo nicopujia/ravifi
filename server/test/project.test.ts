@@ -167,6 +167,23 @@ describe('POST /api/project', () => {
     expect(error.fields).toEqual({ durationDays: 'duration_invalid' });
   });
 
+  it('rejects a range whose last day leaves the calendar as validation, not as a 500', async () => {
+    const t = await makeApp();
+    const account = await signedIn(t);
+
+    const response = await t.app.inject({
+      method: 'POST',
+      url: '/api/project',
+      headers: signedInHeaders(account),
+      payload: { name: 'Ravifi', startDate: '9999-12-31', durationDays: 100 },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const { error } = body<ApiErrorBody>(response.payload);
+    expect(error.code).toBe('validation_failed');
+    expect(error.fields).toEqual({ durationDays: 'duration_invalid' });
+  });
+
   it('rejects a blank name and an unreal date', async () => {
     const t = await makeApp();
     const account = await signedIn(t);

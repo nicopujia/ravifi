@@ -13,6 +13,8 @@
  * the Playwright suite in e2e/, not here.
  */
 
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -382,6 +384,23 @@ describe('rendered accessibility contract', () => {
     );
     expect(html).toContain('href="/snapshots/new"');
     expect(html).toContain('New snapshot');
+  });
+
+  it('lets Button.module.css own the link button colors', () => {
+    // A primary LinkButton carries `.button .primary .link` in that order, and
+    // LinkButton.module.css is emitted after Button.module.css. Both are single-class selectors,
+    // so a `color` here silently beats `--accent-fg` and paints --text-primary onto the accent
+    // fill: 1.69:1 in light, 1.44:1 in dark, against the 4.5:1 that
+    // `functional/08-visual-design-and-theming.md` § Legibility and accessibility requires — on
+    // the most prominent action in the product. The rendered cascade cannot be measured without a
+    // browser, so the rule is pinned at its source instead.
+    const linkCss = readFileSync(fileURLToPath(new URL('./LinkButton.module.css', import.meta.url)), 'utf8');
+    const declarations = linkCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(declarations).not.toMatch(/(^|[;{\s])color\s*:/);
+
+    const buttonCss = readFileSync(fileURLToPath(new URL('./Button.module.css', import.meta.url)), 'utf8');
+    expect(buttonCss).toMatch(/\.primary\s*\{[^}]*color:\s*var\(--accent-fg\)/);
+    expect(buttonCss).toMatch(/\.danger\s*\{[^}]*color:\s*var\(--danger-fg\)/);
   });
 
   it('gives a labelled spinner a status role and a hidden label', () => {
