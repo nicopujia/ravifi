@@ -23,20 +23,6 @@
   color: var(--text-secondary);
 }
 
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-}
-
-.range {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
-  font-size: var(--font-size-sm);
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
