@@ -65,6 +65,10 @@ cp    "$REPO/client/package.json" "$TARGET/client/package.json"
 ( cd "$TARGET" && node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
 
 # Provenance, so `cat /home/nico/ravifi/current/RELEASE` answers "what is actually running".
+# Read by the systemd unit as a second EnvironmentFile, so `GET /api/health` reports the commit
+# instead of the `dev` fallback in server/src/build-info.ts.
+printf 'RAVIFI_BUILD_ID=%s\n' "$GIT_SHA" > "$TARGET/release.env"
+
 cat > "$TARGET/RELEASE" <<RELEASE_EOF
 stamp=$STAMP
 commit=$GIT_SHA

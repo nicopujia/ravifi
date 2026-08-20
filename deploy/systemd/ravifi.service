@@ -12,6 +12,9 @@ Wants=network-online.target
 Type=simple
 WorkingDirectory=/home/nico/ravifi/current
 EnvironmentFile=/home/nico/ravifi/env
+# Per-release identity, written by deploy.sh. Optional (`-`) so the unit still starts against a
+# release staged before this existed, and listed second so it wins over the shared file.
+EnvironmentFile=-/home/nico/ravifi/current/release.env
 ExecStart=/usr/bin/node server/dist/index.js
 Restart=always
 RestartSec=2
