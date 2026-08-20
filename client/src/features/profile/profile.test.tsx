@@ -73,10 +73,16 @@ const PROFILE: PublicProfileDto = {
   ],
 };
 
-function render(element: ReactElement, path: string, profile: PublicProfileDto | null): string {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (profile !== null) client.setQueryData(QUERY_KEYS.publicProfile(USERNAME), profile);
+/**
+ * `retryOnMount: false` matters: `react-dom/server` never mounts, and a query that would retry on
+ * mount reports itself as pending on the server no matter what the cache holds. Turning it off is
+ * what lets a cached failure be rendered here at all.
+ */
+function newClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } });
+}
 
+function renderWith(client: QueryClient, element: ReactElement, path: string): string {
   return renderToStaticMarkup(
     createElement(
       QueryClientProvider,
@@ -99,6 +105,28 @@ function render(element: ReactElement, path: string, profile: PublicProfileDto |
       ),
     ),
   );
+}
+
+/** The ordinary case: the profile is already in the cache, exactly as a completed read leaves it. */
+function render(element: ReactElement, path: string, profile: PublicProfileDto | null): string {
+  const client = newClient();
+  if (profile !== null) client.setQueryData(QUERY_KEYS.publicProfile(USERNAME), profile);
+  return renderWith(client, element, path);
+}
+
+/** The failed case: the read is put into the cache as an error, which is what the route reads. */
+async function renderFailure(
+  element: ReactElement,
+  path: string,
+  error: unknown,
+): Promise<string> {
+  const client = newClient();
+  await client.prefetchQuery({
+    queryKey: QUERY_KEYS.publicProfile(USERNAME),
+    queryFn: () => Promise.reject(error),
+    retry: false,
+  });
+  return renderWith(client, element, path);
 }
 
 const timeline = render(createElement(PublicTimelineRoute), `/u/${USERNAME}`, PROFILE);
@@ -201,25 +229,35 @@ describe('a public profile mounts no owner control', () => {
 });
 
 describe('the unavailable page', () => {
-  const unavailable = render(createElement(PublicTimelineRoute), `/u/${USERNAME}`, null);
+  const notFound = new ApiError({ status: 404, code: 'not_found', message: 'Not found.' });
 
-  it('is the same page for every reason, and names none of them', () => {
-    const missing = new ApiError({ status: 404, code: 'not_found', message: 'Not found.' });
-    expect(isProfileUnavailable(missing)).toBe(true);
-
-    // A private profile, an obsolete username and a deleted account arrive as this same error, so
-    // there is only one page to render and nothing in it to tell them apart.
-    const page = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement('div', null, 'This journal is not available'),
-      ),
+  it('is one generic page that reveals nothing about which case it was', async () => {
+    // Private, missing, deleted and obsolete all arrive as this one error.
+    const html = await renderFailure(
+      createElement(PublicTimelineRoute),
+      `/u/${USERNAME}`,
+      notFound,
     );
-    expect(page).toContain('This journal is not available');
+
+    expect(html).toContain('This journal is not available');
+    expect(html).not.toContain('private');
+    expect(html).not.toContain('deleted');
+    expect(html).not.toContain('renamed');
+    // No journal content leaks onto it, and it offers no retry that would probe the URL.
+    expect(html).not.toContain('Thousand days');
+    expect(html).not.toContain('Try again');
   });
 
-  it('is not what a transport or server failure renders', () => {
+  it('is the same page on every one of the four routes', async () => {
+    const pages = await Promise.all([
+      renderFailure(createElement(PublicSnapshotRoute), `/u/${USERNAME}/day/2026-03-01`, notFound),
+      renderFailure(createElement(PublicCompareRoute), `/u/${USERNAME}/compare`, notFound),
+      renderFailure(createElement(PublicChartsRoute), `/u/${USERNAME}/charts`, notFound),
+    ]);
+    for (const page of pages) expect(page).toContain('This journal is not available');
+  });
+
+  it('is not what a transport or server failure renders', async () => {
     expect(isProfileUnavailable(new NetworkError())).toBe(false);
     expect(
       isProfileUnavailable(
@@ -227,9 +265,21 @@ describe('the unavailable page', () => {
       ),
     ).toBe(false);
     expect(isProfileUnavailable(new Error('nope'))).toBe(false);
+
+    // "We could not reach the server" is a different fact, stated as itself and retryable.
+    const html = await renderFailure(
+      createElement(PublicTimelineRoute),
+      `/u/${USERNAME}`,
+      new NetworkError(),
+    );
+    expect(html).toContain('Could not load this journal');
+    expect(html).toContain('Try again');
+    expect(html).not.toContain('This journal is not available');
   });
 
   it('shows the loading state rather than an empty journal while the read is in flight', () => {
-    expect(unavailable).toContain('Loading this timeline');
+    const pending = render(createElement(PublicTimelineRoute), `/u/${USERNAME}`, null);
+    expect(pending).toContain('Loading this timeline');
+    expect(pending).not.toContain('No snapshots');
   });
 });
