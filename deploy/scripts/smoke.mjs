@@ -61,6 +61,19 @@ function check(name, condition, detail = '') {
   else bad(name, detail || 'assertion failed');
   return condition;
 }
+
+/**
+ * Registration is capped at five per hour per IP (`architecture/10` § Rate limits), so running
+ * this script repeatedly — or alongside a manual test — exhausts the bucket and every later
+ * account fails to exist. That is the limiter working, not a defect, but it used to surface as
+ * `no account with that email address` from the admin CLI three steps later. Say so plainly.
+ */
+function explainRegistrationFailure(response) {
+  if (response.status === 429) {
+    return 'rate limited (5 registrations per hour per IP) — wait for the window and rerun; the product is behaving correctly';
+  }
+  return `${response.status} ${response.text.slice(0, 200)}`;
+}
 function section(title) {
   console.log(`\n${title}`);
 }
@@ -229,7 +242,7 @@ async function main() {
     body: { username, email, password },
     jar,
   });
-  if (!check('register returns 201', register.status === 201, `${register.status} ${register.text.slice(0, 200)}`)) {
+  if (!check('register returns 201', register.status === 201, explainRegistrationFailure(register))) {
     throw new Error('cannot continue without an account');
   }
   created.push(email);
@@ -454,7 +467,11 @@ async function main() {
     body: { username: username2, email: email2, password },
     jar: jar2,
   });
-  check('second account created', reg2.status === 201, `got ${reg2.status}`);
+  // Abort rather than continue: `created` is the teardown list, so recording an account that was
+  // never created would also make the cleanup report a phantom.
+  if (!check('second account created', reg2.status === 201, explainRegistrationFailure(reg2))) {
+    throw new Error('cannot continue without a second account');
+  }
   created.push(email2);
   await admin('verify-email', email2);
   jar2.clear();
@@ -467,7 +484,16 @@ async function main() {
   check('preview sees three rows', preview.json?.preview?.counts?.totalRows === 3, JSON.stringify(preview.json?.preview?.counts));
   check('preview sees no invalid rows', preview.json?.preview?.counts?.invalidRows === 0);
   check('preview sees three photos', preview.json?.preview?.counts?.photosPresent === 3);
-  check('nothing imported before confirmation', (await call('/api/snapshots', { jar: jar2 })).json?.snapshots?.length === 0);
+  // The staged archive must have written nothing yet. This account has no project, and an import
+  // creates the project as well as the rows, so "still no project" is the strongest single
+  // statement that nothing landed — stronger than an empty snapshot list, which this endpoint
+  // does not return in that state anyway (it answers 404 no_active_project).
+  const beforeConfirm = await call('/api/snapshots', { jar: jar2 });
+  check(
+    'nothing is imported before confirmation',
+    beforeConfirm.status === 404 && beforeConfirm.json?.error?.code === 'no_active_project',
+    `${beforeConfirm.status} ${beforeConfirm.text.slice(0, 120)}`,
+  );
 
   const confirm = await call('/api/import/confirm', {
     method: 'POST',
