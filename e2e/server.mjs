@@ -1,6 +1,6 @@
 // Boots the built server for Playwright against a throwaway data directory and a mail sink,
 // so end-to-end runs never touch the production database and never reach a real SMTP server.
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -50,6 +50,13 @@ const cleanup = async () => {
 process.on('SIGTERM', () => void cleanup().then(() => process.exit(0)));
 process.on('SIGINT', () => void cleanup().then(() => process.exit(0)));
 child.on('exit', (code) => void cleanup().then(() => process.exit(code ?? 0)));
+
+// The Playwright process is a sibling, not a child, so it cannot inherit these paths. Publish
+// them to a file next to the specs; e2e/helpers.ts reads it to find the mail sink.
+const runtime = JSON.stringify({ dataDir, mailDir, port }, null, 2);
+await writeFile(join(import.meta.dirname, '.runtime.json'), runtime, 'utf8');
+// Also keyed by port, so two runs of this checkout cannot read each other's mail sink.
+await writeFile(join(import.meta.dirname, `.runtime.${port}.json`), runtime, 'utf8');
 
 console.log(`[e2e] data dir ${dataDir}`);
 console.log(`[e2e] mail sink ${mailDir}`);

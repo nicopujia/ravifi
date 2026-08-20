@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Layer 3 of .jri/specs/architecture/13-testing-strategy.md: deliberately few, deliberately
-// mobile-viewport-first, run against a real `npm run build` + `npm start` with a seeded temporary
-// data directory and a mail sink written to disk.
+// mobile-viewport-first, run against a real `npm run build` and the real built server, with a
+// throwaway data directory and a mail sink written to disk.
 const PORT = Number(process.env.RAVIFI_E2E_PORT ?? 8411);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
@@ -32,10 +32,17 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node e2e/server.mjs',
+    // Build first, always. The server serves `client/dist` and runs `server/dist`, so without
+    // this the suite silently tests whatever was built last — a green run against the previous
+    // revision, which is worse than a red one. Set RAVIFI_E2E_SKIP_BUILD=1 to reuse the existing
+    // build while iterating on a spec, never in CI.
+    command:
+      process.env.RAVIFI_E2E_SKIP_BUILD === '1'
+        ? 'node e2e/server.mjs'
+        : 'npm run build && node e2e/server.mjs',
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 300_000,
     stdout: 'pipe',
     stderr: 'pipe',
   },

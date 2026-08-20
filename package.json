@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "typecheck": "npm run build -w @ravifi/shared && tsc --noEmit -p shared/tsconfig.test.json && tsc --noEmit -p server/tsconfig.test.json && tsc --noEmit -p client/tsconfig.json",
+    "typecheck": "npm run build -w @ravifi/shared && tsc --noEmit -p shared/tsconfig.test.json && tsc --noEmit -p server/tsconfig.test.json && tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "migrate": "node server/dist/migrate.js",
     "admin": "node server/dist/admin.js"
   },
