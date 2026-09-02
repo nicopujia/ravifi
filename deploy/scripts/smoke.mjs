@@ -24,7 +24,7 @@ const run = promisify(execFile);
 
 const origin = (process.argv[2] ?? 'http://127.0.0.1:8410').replace(/\/$/, '');
 const keep = process.argv.includes('--keep');
-const adminCwd = process.env.RAVIFI_ADMIN_CWD ?? '/home/nico/ravifi/current';
+const adminCwd = process.env.RAVIFI_ADMIN_CWD ?? '/home/nico/services/ravifi/current';
 
 let passed = 0;
 let failed = 0;
@@ -128,7 +128,7 @@ async function call(path, { method = 'GET', body, form, jar, headers = {}, raw =
  * service runs with. Read it from the deployment's env file rather than assuming it is exported.
  */
 function adminEnv() {
-  const file = process.env.RAVIFI_ENV_FILE ?? '/home/nico/ravifi/env';
+  const file = process.env.RAVIFI_ENV_FILE ?? '/home/nico/services/ravifi/env';
   const env = { ...process.env };
   let text;
   try {

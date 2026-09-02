@@ -11,7 +11,7 @@ One Linux host serves the production origin named in `functional/01-product-scop
 ```
 nginx :443/:80  (TLS, Let's Encrypt via certbot, HTTP->HTTPS redirect)
    proxy_pass http://127.0.0.1:8410       # ravifi node process
-/home/nico/ravifi/
+/home/nico/services/ravifi/
   releases/<UTC timestamp>/               # unpacked build output
   current -> releases/<timestamp>         # symlink
   data/                                   # RAVIFI_DATA_DIR, never inside a release
@@ -35,13 +35,18 @@ The application listens on loopback only; TLS terminates in nginx. Static assets
 
 systemd **user** service `ravifi.service` (with `loginctl enable-linger`):
 
-- `WorkingDirectory=/home/nico/ravifi/current`, `EnvironmentFile=/home/nico/ravifi/env`, `ExecStart=node server/dist/index.js`.
+- `WorkingDirectory=/home/nico/services/ravifi/current`, `EnvironmentFile=/home/nico/services/ravifi/env`, `ExecStart=/usr/bin/node server/dist/index.js`.
 - `Restart=always`, `RestartSec=2`, `TimeoutStopSec=30` (matching graceful shutdown), `StandardOutput=journal`.
 - One instance. `ravifi.service` must never be templated or scaled: the SQLite writer and the reminder scheduler assume exclusivity (`architecture/00-overview.md`, `architecture/09-reminders-and-push.md`).
 
+Every deploy and backup script invokes node by **absolute path** (`/usr/bin/node`, currently
+v22). A bare `node` resolves through PATH to Linuxbrew's build, whose NODE_MODULE_VERSION does
+not match the compiled `better_sqlite3.node` — this silently broke `ravifi-backup.service` for
+13 consecutive days (2026-08-20 to 2026-09-01) before it was noticed.
+
 ## Secrets and environment
 
-`/home/nico/ravifi/env` holds the variables of `architecture/05-server-runtime.md`, including the VAPID key pair and SMTP URL. It is not in the repository and is included in the backup set (losing the VAPID private key silently breaks every existing push subscription).
+`/home/nico/services/ravifi/env` holds the variables of `architecture/05-server-runtime.md`, including the VAPID key pair and SMTP URL. It is not in the repository and is included in the backup set (losing the VAPID private key silently breaks every existing push subscription).
 
 ## Release procedure
 

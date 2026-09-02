@@ -4,7 +4,7 @@
 # so changing it here means changing docs/data-retention.md in the same commit.
 set -euo pipefail
 
-ROOT="${RAVIFI_DEPLOY_ROOT:-/home/nico/ravifi}"
+ROOT="${RAVIFI_DEPLOY_ROOT:-/home/nico/services/ravifi}"
 DATA="${RAVIFI_DATA_DIR:-$ROOT/data}"
 BACKUPS="$ROOT/backups"
 OFFHOST="${RAVIFI_BACKUP_OFFHOST_DIR:-}"
@@ -15,7 +15,7 @@ DOM="$(date -u +%d)"
 mkdir -p "$BACKUPS/db" "$BACKUPS/photos" "$BACKUPS/config"
 
 echo "==> database"
-node "$(dirname "${BASH_SOURCE[0]}")/vacuum-into.mjs" "$DATA/db/ravifi.db" "$BACKUPS/db/ravifi-$DATE.db"
+/usr/bin/node "$(dirname "${BASH_SOURCE[0]}")/vacuum-into.mjs" "$DATA/db/ravifi.db" "$BACKUPS/db/ravifi-$DATE.db"
 gzip -f "$BACKUPS/db/ravifi-$DATE.db"
 
 echo "==> photos (hard-linked incremental)"
@@ -74,7 +74,7 @@ if [ "$DOW" = "7" ]; then
   trap 'rm -rf "$SCRATCH"' EXIT
   NEWEST="$(ls -1 "$BACKUPS"/db/ravifi-*.db.gz | sort | tail -1)"
   gunzip -c "$NEWEST" > "$SCRATCH/ravifi.db"
-  node "$(dirname "${BASH_SOURCE[0]}")/verify-restore.mjs" "$SCRATCH/ravifi.db" "$BACKUPS/photos/$DATE"
+  /usr/bin/node "$(dirname "${BASH_SOURCE[0]}")/verify-restore.mjs" "$SCRATCH/ravifi.db" "$BACKUPS/photos/$DATE"
 fi
 
 echo "backup $DATE complete"

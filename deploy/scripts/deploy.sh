@@ -5,7 +5,7 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-ROOT="${RAVIFI_DEPLOY_ROOT:-/home/nico/ravifi}"
+ROOT="${RAVIFI_DEPLOY_ROOT:-/home/nico/services/ravifi}"
 ENV_FILE="$ROOT/env"
 RELEASES="$ROOT/releases"
 CURRENT="$ROOT/current"
@@ -62,9 +62,9 @@ cp    "$REPO/client/package.json" "$TARGET/client/package.json"
 # from the build tree.
 ( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund )
 # Prove the runtime resolution actually works before this release is allowed to serve traffic.
-( cd "$TARGET" && node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
+( cd "$TARGET" && /usr/bin/node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
 
-# Provenance, so `cat /home/nico/ravifi/current/RELEASE` answers "what is actually running".
+# Provenance, so `cat /home/nico/services/ravifi/current/RELEASE` answers "what is actually running".
 # Read by the systemd unit as a second EnvironmentFile, so `GET /api/health` reports the commit
 # instead of the `dev` fallback in server/src/build-info.ts.
 printf 'RAVIFI_BUILD_ID=%s\n' "$GIT_SHA" > "$TARGET/release.env"
@@ -77,7 +77,7 @@ built_by=$(id -un)@$(hostname)
 RELEASE_EOF
 
 echo "==> 3/6 migrate $RAVIFI_DATA_DIR"
-( cd "$TARGET" && node server/dist/migrate.js )
+( cd "$TARGET" && /usr/bin/node server/dist/migrate.js )
 
 echo "==> 4/6 repoint current -> $TARGET"
 ln -sfn "$TARGET" "$CURRENT.tmp" && mv -Tf "$CURRENT.tmp" "$CURRENT"
