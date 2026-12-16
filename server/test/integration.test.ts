@@ -189,11 +189,11 @@ describe('the error envelope', () => {
 });
 
 describe('background jobs', () => {
-  it('registers the two jobs of the runtime document', () => {
+  it('registers the jobs of the runtime document', () => {
     const runner = createJobRunner(t.deps);
     registerCoreJobs(runner, t.deps);
 
-    expect(runner.names()).toEqual(['expired-cleanup', 'photo-gc']);
+    expect(runner.names()).toEqual(['expired-cleanup', 'photo-gc', 'reminder-dispatch']);
   });
 });
 

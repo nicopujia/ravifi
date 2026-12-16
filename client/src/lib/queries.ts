@@ -11,10 +11,11 @@
  */
 
 import { useCallback } from 'react';
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   QUERY_KEYS,
   type AccountDto,
+  type NotificationsResponse,
   type PublicProfileDto,
   type SessionResponse,
   type SnapshotDto,
@@ -39,6 +40,16 @@ export function useSnapshots(): UseQueryResult<SnapshotDto[]> {
       return response.snapshots;
     },
   });
+}
+
+/** `GET /api/notifications` — shared by the settings page and the report made at app start. */
+export const notificationsQuery = queryOptions({
+  queryKey: QUERY_KEYS.notifications,
+  queryFn: () => api.get<NotificationsResponse>('/api/notifications'),
+});
+
+export function useNotifications(): UseQueryResult<NotificationsResponse> {
+  return useQuery(notificationsQuery);
 }
 
 /** `GET /api/public/profiles/:username` — one request carrying the whole journal. */

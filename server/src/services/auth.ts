@@ -244,6 +244,9 @@ export function createAuthService(deps: Deps): AuthService {
         if (!updated) throw new DomainError('invalid_token');
         // Every session is dropped here; the caller issues the one the reset flow keeps.
         repos.sessions.deleteByAccountId(record.accountId);
+        // A reset signs every device out, and a signed-out device gets no notifications. It is
+        // also the only way to silence a lost phone.
+        repos.pushSubscriptions.deleteByAccount(record.accountId);
         return updated;
       });
 

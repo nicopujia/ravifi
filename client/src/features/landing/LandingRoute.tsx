@@ -37,8 +37,9 @@ export default function LandingRoute(): ReactElement {
           </p>
           <p>
             A timeline, side-by-side comparisons, and charts are what you look at afterwards. It is
-            meant for entries made now and then rather than every day. There are no streaks, no
-            missing-day warnings, and no reminders.
+            meant for entries made now and then rather than every day. There are no streaks and no
+            missing-day warnings. If you want a reminder, a notification can come once a month, or
+            as often as you choose.
           </p>
           <nav aria-label="Account">
             <ul className={styles.accountLinks}>
@@ -113,7 +114,8 @@ export default function LandingRoute(): ReactElement {
         <h2 id="landing-install">Installing</h2>
         <div className={styles.text}>
           <p>
-            Installing is optional. The site works in an ordinary browser tab, and{' '}
+            Installing is optional. The site works in an ordinary browser tab, though an iPhone or
+            iPad shows notifications only from the installed app.{' '}
             <Link to="/docs/install">Installing Ravifi</Link> has the steps for each platform.
           </p>
         </div>

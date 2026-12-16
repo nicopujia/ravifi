@@ -55,6 +55,7 @@ describe('route requirements', () => {
       '/compare',
       '/charts',
       '/settings/profile',
+      '/settings/notifications',
       '/settings/portability',
     ]) {
       expect(guardsFor(path), path).toEqual([RequireSession, RequireVerified]);

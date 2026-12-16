@@ -44,7 +44,10 @@ test.describe('a snapshot from the timeline to gone', () => {
     // and the timeline is what this scenario is about.
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Timeline', level: 1 })).toBeVisible();
-    await expect(main.getByRole('link', { name: 'New snapshot' })).toBeVisible();
+    // Starting a snapshot is always one tap away, in the navigation.
+    await expect(
+      page.getByRole('navigation').getByRole('link', { name: /^New/ }),
+    ).toBeVisible();
 
     const cards = main.getByRole('listitem');
     await expect(cards).toHaveCount(2);
@@ -54,11 +57,14 @@ test.describe('a snapshot from the timeline to gone', () => {
     await expect(cards.nth(1)).not.toContainText('Latest');
     await expect(cards.nth(1).getByRole('link', { name: 'Jan 1, 2026' })).toBeVisible();
 
-    // Filled metrics are on the card; the ones never entered are absent, not zero and not a dash.
+    // Filled metrics are on the latest card; the ones never entered are absent, not zero and not a
+    // dash. An older card is its photo, its date and its weight.
+    await expect(cards.nth(0)).toContainText('78.2 kg');
+    await expect(cards.nth(0)).toContainText('Pull-ups');
+    await expect(cards.nth(0)).not.toContainText('Push-ups');
+    await expect(cards.nth(0)).not.toContainText('1 km time');
     await expect(cards.nth(1)).toContainText('81.5 kg');
-    await expect(cards.nth(1)).toContainText('Pull-ups');
-    await expect(cards.nth(1)).not.toContainText('Push-ups');
-    await expect(cards.nth(1)).not.toContainText('1 km time');
+    await expect(cards.nth(1)).not.toContainText('Pull-ups');
 
     /* -- the detail view ------------------------------------------------------------------- */
 

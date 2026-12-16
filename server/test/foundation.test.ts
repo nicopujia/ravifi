@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyPluginAsync } from 'fastify';
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, SESSION_COOKIE } from '@ravifi/shared';
-import { loadConfig, testConfig } from '../src/config.js';
+import { ConfigError, loadConfig, testConfig } from '../src/config.js';
 import { createWithTransaction, openDatabase } from '../src/db/connection.js';
 import { appliedVersions, currentSchemaVersion, listMigrations, runMigrations } from '../src/db/migrator.js';
 import { expiredCleanup, photoGc } from '../src/jobs.js';
@@ -19,6 +19,7 @@ import {
   createTestApp,
   fixtureJpeg,
   fixtureZip,
+  generateVapid,
   seedAccount,
   seedSnapshot,
   type TestApp,
@@ -70,6 +71,16 @@ const probeRoutes: FastifyPluginAsync = async (app) => {
   });
 };
 
+/** A directory holding only the migrations up to `version`, to build an older database from. */
+async function migrationsUpTo(version: number, parent: string): Promise<string> {
+  const dir = join(parent, `migrations-${String(version)}`);
+  await mkdir(dir);
+  for (const file of listMigrations()) {
+    if (file.version <= version) await copyFile(file.path, join(dir, file.name));
+  }
+  return dir;
+}
+
 describe('migrations', () => {
   it('apply from scratch and are idempotent on a second run', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-migrate-'));
@@ -80,13 +91,13 @@ describe('migrations', () => {
       expect(currentSchemaVersion(db)).toBe(0);
 
       const first = runMigrations(db, { nowIso: '2025-03-10T09:00:00.000Z' });
-      expect(first.applied).toEqual([1, 2]);
-      expect(first.version).toBe(2);
+      expect(first.applied).toEqual([1, 2, 3]);
+      expect(first.version).toBe(3);
 
       const second = runMigrations(db, { nowIso: '2025-03-10T09:00:00.000Z' });
       expect(second.applied).toEqual([]);
-      expect(second.version).toBe(2);
-      expect(appliedVersions(db)).toEqual([1, 2]);
+      expect(second.version).toBe(3);
+      expect(appliedVersions(db)).toEqual([1, 2, 3]);
 
       const tables = (
         db
@@ -98,6 +109,7 @@ describe('migrations', () => {
         'accounts',
         'import_stagings',
         'photos',
+        'push_subscriptions',
         'schema_migrations',
         'sessions',
         'snapshots',
@@ -110,13 +122,10 @@ describe('migrations', () => {
 
   it('002 moves every snapshot from its project to its account, photo included', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-migrate-'));
-    const firstOnly = join(dataDir, 'first-only');
     const config = testConfig({ dataDir });
     await ensureDataDirs(config);
-    await mkdir(firstOnly);
-    const initial = listMigrations()[0];
-    if (!initial) throw new Error('migration 001 is missing');
-    await copyFile(initial.path, join(firstOnly, initial.name));
+    const firstOnly = await migrationsUpTo(1, dataDir);
+    const firstTwo = await migrationsUpTo(2, dataDir);
 
     const db = openDatabase(config);
     const at = '2025-03-10T09:00:00.000Z';
@@ -152,7 +161,7 @@ describe('migrations', () => {
       snapshot.run('s3', 'project-2', '2025-01-02', '70', 1, 2, 3, 4, 300, null, null, at, at);
       const before = db.prepare('SELECT * FROM snapshots ORDER BY id').all() as Record<string, unknown>[];
 
-      expect(runMigrations(db, { nowIso: at }).applied).toEqual([2]);
+      expect(runMigrations(db, { dir: firstTwo, nowIso: at }).applied).toEqual([2]);
 
       const owners: Record<string, string> = { 'project-1': 'first', 'project-2': 'second' };
       const expected = before.map(({ project_id: projectId, ...rest }) => ({
@@ -173,22 +182,99 @@ describe('migrations', () => {
       await rm(dataDir, { recursive: true, force: true });
     }
   });
+
+  it('003 keeps every row of a version 2 database and makes monthly the default', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-migrate-'));
+    const config = testConfig({ dataDir });
+    await ensureDataDirs(config);
+    const db = openDatabase(config);
+    const at = '2025-03-10T09:00:00.000Z';
+    try {
+      const firstTwo = await migrationsUpTo(2, dataDir);
+      expect(runMigrations(db, { dir: firstTwo, nowIso: at }).version).toBe(2);
+
+      db.exec(`
+        INSERT INTO accounts (id, username, username_lower, email, email_lower, password_hash,
+                              email_verified_at, profile_public, created_at, updated_at)
+        VALUES ('a1', 'Ana', 'ana', 'Ana@x.test', 'ana@x.test', 'hash', '${at}', 1, '${at}', '${at}'),
+               ('a2', 'ben', 'ben', 'ben@x.test', 'ben@x.test', 'hash', NULL, 0, '${at}', '${at}');
+        INSERT INTO photos VALUES ('p1', 'a1', 10, 1, 1, 'x', '${at}');
+        INSERT INTO snapshots VALUES
+          ('s1', 'a1', '2025-01-02', '82.40', 0, 21, 15, 16, 420, '# One', 'p1', '${at}', '${at}'),
+          ('s2', 'a2', '2025-01-02', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '${at}', '${at}');
+        INSERT INTO sessions VALUES ('e1', 'a1', 'h1', '${at}', '${at}', '${at}');
+        INSERT INTO account_tokens VALUES ('t1', 'a2', 'email_verification', 'h2', '${at}', NULL, '${at}');
+        INSERT INTO import_stagings VALUES ('i1', 'a1', 'csv', '/x', '{}', '${at}', '${at}', NULL);
+      `);
+      const tables = ['accounts', 'photos', 'snapshots', 'sessions', 'account_tokens', 'import_stagings'];
+      const dump = (): Record<string, unknown>[][] =>
+        tables.map((table) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[]);
+      const before = dump();
+
+      expect(runMigrations(db, { nowIso: at }).applied).toEqual([3]);
+
+      const [accounts = [], ...others] = before;
+      expect(dump()).toEqual([
+        accounts.map((row) => ({ ...row, reminder_frequency: 'monthly' })),
+        ...others,
+      ]);
+      expect(db.pragma('foreign_key_check')).toEqual([]);
+      expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
+
+      expect(() =>
+        db.prepare("UPDATE accounts SET reminder_frequency = 'daily' WHERE id = 'a1'").run(),
+      ).toThrow(/CHECK/);
+
+      db.prepare("INSERT INTO push_subscriptions VALUES ('d1', 'a1', 'e', 'p', 'k', 'UTC', NULL, ?, ?)").run(at, at);
+      db.prepare("DELETE FROM accounts WHERE id = 'a1'").run();
+      expect(db.prepare('SELECT COUNT(*) AS total FROM push_subscriptions').get()).toEqual({ total: 0 });
+    } finally {
+      db.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('configuration', () => {
-  it('ignores the VAPID variables an older environment file still sets', () => {
-    const config = loadConfig({
-      RAVIFI_PUBLIC_ORIGIN: 'https://ravifi.example.test',
-      RAVIFI_DATA_DIR: '/tmp/ravifi-config-test',
-      RAVIFI_SMTP_URL: 'memory:',
-      RAVIFI_MAIL_FROM: 'Ravifi <ravifi@example.test>',
-      RAVIFI_SUPPORT_EMAIL: 'support@example.test',
-      RAVIFI_VAPID_PUBLIC_KEY: 'public',
-      RAVIFI_VAPID_PRIVATE_KEY: 'private',
-      RAVIFI_VAPID_SUBJECT: 'mailto:support@example.test',
-    });
+  const base = {
+    RAVIFI_PUBLIC_ORIGIN: 'https://ravifi.example.test',
+    RAVIFI_DATA_DIR: '/tmp/ravifi-config-test',
+    RAVIFI_SMTP_URL: 'memory:',
+    RAVIFI_MAIL_FROM: 'Ravifi <ravifi@example.test>',
+    RAVIFI_SUPPORT_EMAIL: 'support@example.test',
+  };
+  const vapid = generateVapid();
+  const settings = {
+    RAVIFI_VAPID_PUBLIC_KEY: vapid.publicKey,
+    RAVIFI_VAPID_PRIVATE_KEY: vapid.privateKey,
+    RAVIFI_VAPID_SUBJECT: vapid.subject,
+  };
 
-    expect(Object.keys(config).join()).not.toMatch(/vapid/i);
+  it('starts without push keys, and reads them when all three are there', () => {
+    expect(loadConfig(base).vapid).toBeNull();
+    expect(loadConfig({ ...base, RAVIFI_VAPID_PUBLIC_KEY: ' ' }).vapid).toBeNull();
+    expect(loadConfig({ ...base, ...settings }).vapid).toEqual(vapid);
+  });
+
+  it('refuses a partial set and names what is missing', () => {
+    for (const name of Object.keys(settings)) {
+      expect(() => loadConfig({ ...base, ...settings, [name]: undefined }), name).toThrow(
+        new RegExp(`${name}: the three RAVIFI_VAPID_ settings must be set together`),
+      );
+    }
+  });
+
+  it('refuses a malformed key without repeating it', () => {
+    const wrong = `${vapid.privateKey}x`;
+    let message = '';
+    try {
+      loadConfig({ ...base, ...settings, RAVIFI_VAPID_PRIVATE_KEY: wrong });
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError);
+      message = (error as Error).message;
+    }
+    expect(message).toContain('RAVIFI_VAPID_PRIVATE_KEY');
+    expect(message).not.toContain(vapid.privateKey);
   });
 });
 
@@ -240,7 +326,7 @@ describe('health', () => {
     expect(response.json()).toEqual({
       status: 'ok',
       buildId: expect.any(String),
-      schemaVersion: 2,
+      schemaVersion: 3,
       now: '2025-03-10T09:00:00.000Z',
     });
   });

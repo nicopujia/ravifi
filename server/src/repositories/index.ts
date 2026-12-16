@@ -11,8 +11,9 @@
  * 2. **Every account-owned read and write is account-scoped in SQL.** The first parameter is the
  *    owning `accountId` and it appears in the `WHERE` clause. That is what makes another account's row return
  *    `undefined` rather than a `403` (`architecture/10-security-and-privacy.md` § Authorization
- *    enforcement points). The only exceptions are the three credential/scoping resolvers —
- *    `sessions.findByTokenHash`, `tokens.findByHash`, `photos.findOwnerAccountId` — and the two
+ *    enforcement points). The only exceptions are the four credential/scoping resolvers —
+ *    `sessions.findByTokenHash`, `tokens.findByHash`, `photos.findOwnerAccountId`,
+ *    `pushSubscriptions.findByEndpoint` — and the
  *    background-job sweeps, which have no account to scope to and are named for their job.
  *
  * No transaction is opened here: services own the boundaries. No `DomainError` is thrown here
@@ -25,6 +26,7 @@ import { createAccountsRepository } from './accounts.js';
 import { createAccountTokensRepository } from './tokens.js';
 import { createImportStagingsRepository } from './import-stagings.js';
 import { createPhotosRepository } from './photos.js';
+import { createPushSubscriptionsRepository } from './push-subscriptions.js';
 import { createSessionsRepository } from './sessions.js';
 import { createSnapshotsRepository } from './snapshots.js';
 import { createPrepare } from './sql.js';
@@ -32,6 +34,7 @@ import type { AccountsRepository } from './accounts.js';
 import type { AccountTokensRepository } from './tokens.js';
 import type { ImportStagingsRepository } from './import-stagings.js';
 import type { PhotosRepository } from './photos.js';
+import type { PushSubscriptionsRepository } from './push-subscriptions.js';
 import type { SessionsRepository } from './sessions.js';
 import type { SnapshotsRepository } from './snapshots.js';
 import type { Clock, IdGenerator } from '../types.js';
@@ -42,6 +45,7 @@ export interface Repositories {
   photos: PhotosRepository;
   sessions: SessionsRepository;
   tokens: AccountTokensRepository;
+  pushSubscriptions: PushSubscriptionsRepository;
   importStagings: ImportStagingsRepository;
 }
 
@@ -58,6 +62,7 @@ export function createRepositories(
     photos: createPhotosRepository(prepare, ids, clock),
     sessions: createSessionsRepository(prepare, ids, clock),
     tokens: createAccountTokensRepository(prepare, ids, clock),
+    pushSubscriptions: createPushSubscriptionsRepository(prepare, ids, clock),
     importStagings: createImportStagingsRepository(prepare, ids, clock),
   };
 }
@@ -84,6 +89,12 @@ export type {
   AccountTokenRecord,
   AccountTokensRepository,
 } from './tokens.js';
+export type {
+  PushSubscriptionInput,
+  PushSubscriptionRecord,
+  PushSubscriptionsRepository,
+  ReminderCandidate,
+} from './push-subscriptions.js';
 export type {
   ImportStagingCreateInput,
   ImportStagingKind,

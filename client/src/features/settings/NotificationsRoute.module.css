@@ -1,0 +1,36 @@
+/* Two short sections. Each frequency is one row, and the whole row is the touch target. */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-block-size: var(--touch-target);
+  padding-block: var(--space-2);
+}
+
+.radio {
+  flex: none;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  margin: 0;
+  accent-color: var(--accent);
+  /* Lines the circle up with the first line of the label. */
+  margin-block-start: 0.2em;
+}
+
+.choiceText {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.days {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}

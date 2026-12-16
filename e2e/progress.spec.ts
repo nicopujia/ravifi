@@ -5,10 +5,13 @@
  * things no unit or API test can reach: effects, focus, the file chooser, the router blocker, and
  * what a person actually sees.
  */
+import type { Page } from '@playwright/test';
+import { V1_COLUMNS } from '@ravifi/shared';
 import {
   expect,
   test,
   createSnapshot,
+  fixturePhotoPath,
   registerAndVerify,
   uniqueUser,
 } from './helpers';
@@ -136,4 +139,110 @@ test.describe('the progress views', () => {
     await expect(runPoints.nth(1)).toBeFocused();
     expect(await runPoints.nth(1).getAttribute('aria-label')).toMatch(/^Jun 1, 2026, 4:30$/);
   });
+});
+
+/**
+ * An entry without a photo can only come from an import. The import screen has its own tests, so
+ * the file goes straight to the API, from the signed-in browser's own session.
+ */
+async function importWithoutPhoto(
+  page: Page,
+  entries: { date: string; weight: string }[],
+): Promise<void> {
+  const csv = [
+    V1_COLUMNS.map((column) => column.name).join(','),
+    ...entries.map(({ date, weight }) => `1,snapshot,${date},${weight},,,,,,,`),
+  ].join('\n');
+  const headers = { 'x-ravifi-client': '1' };
+  const preview = await page.request.post('/api/import/preview', {
+    headers,
+    multipart: { file: { name: 'weights.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) } },
+  });
+  expect(preview.ok(), await preview.text()).toBe(true);
+  const { stagingId } = (await preview.json()) as { stagingId: string };
+  const confirm = await page.request.post('/api/import/confirm', {
+    headers,
+    data: { stagingId, conflictPolicy: 'skip' },
+  });
+  expect(confirm.ok(), await confirm.text()).toBe(true);
+}
+
+test('an entry without a photo lives in the charts, and can be opened and deleted there', async ({
+  page,
+}) => {
+  await registerAndVerify(page, uniqueUser('nophoto'));
+  await importWithoutPhoto(page, [
+    { date: '2025-12-30', weight: '64.1' },
+    { date: '2026-07-04', weight: '71.5' },
+  ]);
+
+  // With no photo at all, the timeline says so and points to the charts.
+  await page.goto('/timeline');
+  const main = page.getByRole('main');
+  await expect(main.getByText('No photos yet')).toBeVisible();
+  await page.goto('/compare');
+  await expect(main.getByText('No photos to compare yet')).toBeVisible();
+
+  // The newest photo is the latest, although a newer entry without one exists.
+  await createSnapshot(page, EARLIER);
+  await page.goto('/timeline');
+  await expect(main.getByRole('listitem')).toHaveCount(1);
+  await expect(main.getByRole('listitem')).toContainText('Latest');
+  await expect(main.getByRole('link', { name: 'Jan 1, 2026' })).toBeVisible();
+
+  // The list starts closed under the charts, opens on a tap, and each row opens its day.
+  await page.goto('/charts');
+  const row = main.getByRole('link', { name: /Jul 4 2026 71\.5 kg/ });
+  await expect(main.getByText('2 entries without a photo')).toBeVisible();
+  await expect(row).toBeHidden();
+  await main.getByText('2 entries without a photo').click();
+  await row.click();
+  await page.waitForURL('**/snapshots/2026-07-04');
+  await expect(main.getByRole('region', { name: 'Measurements' })).toContainText('71.5 kg');
+
+  // Deleting it returns to the page that listed it.
+  await main.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete snapshot' }).click();
+  await page.waitForURL('**/charts');
+  await expect(main.getByText('1 entry without a photo')).toBeVisible();
+});
+
+test('an entry without a photo can be edited without one, and given one later', async ({ page }) => {
+  await registerAndVerify(page, uniqueUser('editbare'));
+  await importWithoutPhoto(page, [{ date: '2026-07-04', weight: '71.5' }]);
+  const main = page.getByRole('main');
+  const measurements = main.getByRole('region', { name: 'Measurements' });
+
+  // Numbers alone save, and the result is the entry's own page, still without a photo.
+  await page.goto('/snapshots/2026-07-04');
+  await main.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.getByText('You can add one, or save without it.')).toBeVisible();
+  await page.getByLabel('Weight').fill('70.9');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.waitForURL(/\/snapshots\/2026-07-04$/);
+  await expect(measurements).toContainText('70.9 kg');
+  await expect(main.getByText(/^No photo\./)).toBeVisible();
+  await page.goto('/charts');
+  await expect(main.getByText('1 entry without a photo')).toBeVisible();
+
+  // A photo can be picked, taken back, and picked again before anything is saved.
+  await page.goto('/snapshots/2026-07-04');
+  await main.getByRole('link', { name: 'Add photo' }).click();
+  const library = page.locator('input[type="file"]').nth(1);
+  await library.setInputFiles(await fixturePhotoPath(900, 1200, 4));
+  await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove this photo' }).click();
+  await expect(page.getByText('You can add one, or save without it.')).toBeVisible();
+  await library.setInputFiles(await fixturePhotoPath(900, 1200, 4));
+  await page.getByRole('button', { name: 'Save changes' }).click();
+
+  // With its photo the entry keeps its numbers, joins the timeline and leaves the list.
+  await page.waitForURL(/\/snapshots\/2026-07-04$/);
+  await expect(main.getByRole('img', { name: /Progress photo from July 4, 2026/ })).toBeVisible();
+  await expect(measurements).toContainText('70.9 kg');
+  await page.goto('/timeline');
+  await expect(main.getByRole('link', { name: 'Jul 4, 2026' })).toBeVisible();
+  await page.goto('/charts');
+  await expect(main.getByRole('heading', { name: 'Weight' })).toBeVisible();
+  await expect(main.getByText(/without a photo/)).toHaveCount(0);
 });

@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import type { ConflictPolicy, SnapshotInput } from '../api/index.js';
 import { isValidDateString } from '../calendar/index.js';
+import { REMINDER_FREQUENCIES } from '../notifications/index.js';
 import {
   isCanonicalWeight,
   reps,
@@ -419,6 +420,51 @@ export const accountDeletionSchema = z.object({
     })
     .trim()
     .min(1, { message: 'username_confirmation_required' }),
+});
+
+/* ------------------------------------------------------------------ *
+ * Notifications
+ * ------------------------------------------------------------------ */
+
+const ENDPOINT_MAX_LENGTH = 2048;
+const TIME_ZONE_MAX_LENGTH = 64;
+
+/**
+ * The push services of Chrome and its relatives, Firefox, Safari and Edge, over HTTPS on the
+ * default port. The server sends requests to whatever endpoint it stores and anyone may register,
+ * so an open list would let an account aim the server at addresses only the server can reach.
+ */
+const PUSH_ENDPOINT_PATTERN =
+  /^https:\/\/(?:[a-z0-9-]+\.)*(?:googleapis\.com|google\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)\/\S+$/i;
+
+/** The shape of an IANA zone; whether it names a real one is for the server's zone database. */
+const TIME_ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/;
+
+const endpointSchema = z
+  .string({ required_error: 'endpoint_invalid', invalid_type_error: 'endpoint_invalid' })
+  .max(ENDPOINT_MAX_LENGTH, { message: 'endpoint_invalid' })
+  .regex(PUSH_ENDPOINT_PATTERN, { message: 'endpoint_invalid' });
+
+/** Unpadded base64url of exactly the byte length Web Push fixes for the key. */
+function pushKey(length: number): z.ZodString {
+  return z
+    .string({ required_error: 'push_key_invalid', invalid_type_error: 'push_key_invalid' })
+    .regex(new RegExp(`^[A-Za-z0-9_-]{${String(length)}}$`), { message: 'push_key_invalid' });
+}
+
+export const notificationDeviceInputSchema = z.object({
+  endpoint: endpointSchema,
+  keys: z.object({ p256dh: pushKey(87), auth: pushKey(22) }),
+  timeZone: z
+    .string({ required_error: 'time_zone_invalid', invalid_type_error: 'time_zone_invalid' })
+    .max(TIME_ZONE_MAX_LENGTH, { message: 'time_zone_invalid' })
+    .regex(TIME_ZONE_PATTERN, { message: 'time_zone_invalid' }),
+});
+
+export const notificationsPatchSchema = z.object({
+  frequency: z.enum(REMINDER_FREQUENCIES, {
+    errorMap: () => ({ message: 'frequency_invalid' }),
+  }),
 });
 
 /* ------------------------------------------------------------------ *

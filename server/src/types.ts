@@ -3,13 +3,13 @@
  * infrastructure interface the rest of the server programs against.
  *
  * Nothing in here reads the environment, the wall clock, or the filesystem: these are the seams
- * that let `architecture/13-testing-strategy.md` substitute a fixed clock and an in-memory mail
- * transport without touching production code.
+ * that let `architecture/13-testing-strategy.md` substitute a fixed clock and in-memory mail and
+ * push transports without touching production code.
  */
 
 import type Database from 'better-sqlite3';
 import type { Logger as PinoLogger } from 'pino';
-import type { DateString } from '@ravifi/shared';
+import type { DateString, ReminderFrequency } from '@ravifi/shared';
 import type { Repositories } from './repositories/index.js';
 
 /** pino instance shape; aliased so no module outside `lib/logger.ts` imports pino directly. */
@@ -41,6 +41,14 @@ export interface AdminSignInConfig {
   accountId: string;
 }
 
+/** The key pair that identifies this server to push services (VAPID). */
+export interface VapidConfig {
+  publicKey: string;
+  privateKey: string;
+  /** A `mailto:` or `https:` address the push services may contact. */
+  subject: string;
+}
+
 /** Validated process configuration; see `config.ts` and the table in `architecture/05`. */
 export interface Config {
   env: 'development' | 'test' | 'production';
@@ -58,6 +66,8 @@ export interface Config {
   logLevel: string;
   /** `null` when the option is off, which is the default. */
   adminSignIn: AdminSignInConfig | null;
+  /** `null` without the keys, and then nobody can turn notifications on. */
+  vapid: VapidConfig | null;
 }
 
 /** The four transactional messages of `functional/02` § Registration and verification. */
@@ -79,6 +89,38 @@ export interface MailMessage {
 
 export interface Mailer {
   send(message: MailMessage): Promise<void>;
+}
+
+/** What the service worker shows. `url` is a path inside the app. */
+export interface PushMessage {
+  title: string;
+  body: string;
+  url: string;
+  /** A notification replaces an earlier one that carries the same tag. */
+  tag: string;
+}
+
+export interface PushDelivery {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  message: PushMessage;
+  ttlSeconds: number;
+}
+
+/**
+ * - `accepted`: the push service took it. Whether it was shown is not knowable from here.
+ * - `gone`: the subscription no longer exists (`404`, `410`), so its row must go too.
+ * - `retry`: certainly not accepted, and worth another try later.
+ * - `failed`: refused for good, or it is unknown whether it was accepted. Never retried.
+ *
+ * `reason` is a status or an error code, safe to log.
+ */
+export type PushSendResult =
+  | { outcome: 'accepted' }
+  | { outcome: 'gone' | 'retry' | 'failed'; reason: string };
+
+export interface PushTransport {
+  send(delivery: PushDelivery): Promise<PushSendResult>;
 }
 
 /** The canonical processed JPEG of `architecture/07-photos-and-media.md`. */
@@ -116,6 +158,7 @@ export interface AccountRow {
   /** `null` while the account is unverified (`architecture/02` § Tables). */
   emailVerifiedAt: string | null;
   profilePublic: boolean;
+  reminderFrequency: ReminderFrequency;
   createdAt: string;
   updatedAt: string;
 }
@@ -130,6 +173,8 @@ export interface Deps {
   repos: Repositories;
   media: MediaService;
   mail: Mailer;
+  /** `null` when `config.vapid` is. */
+  push: PushTransport | null;
   /** `BEGIN IMMEDIATE` … `COMMIT`; a nested call joins the open transaction. */
   withTransaction<T>(fn: () => T): T;
 }

@@ -61,8 +61,15 @@ const PROFILE: PublicProfileDto = {
       notesMarkdown: 'Felt **strong** today.',
       photo: { id: 'ph2', url: '/api/photos/ph2', width: 900, height: 1200 },
     }),
-    // The imported, photo-less entry: it must appear, with the clear no-photo state.
+    // The imported, photo-less entry: it is listed under the charts, not on the photo views.
     snapshot({ id: 's1', date: '2026-01-10', weightKg: '78.0', pullUps: 6 }),
+    snapshot({
+      id: 's0',
+      date: '2026-01-05',
+      weightKg: '78.3',
+      pullUps: 5,
+      photo: { id: 'ph0', url: '/api/photos/ph0', width: 1600, height: 1200 },
+    }),
   ],
 };
 
@@ -148,22 +155,22 @@ const OWNER_MARKERS = [
 ];
 
 describe('a public profile publishes the read-only product', () => {
-  it('renders the shared timeline: dates and filled measurements', () => {
+  it('renders the shared timeline: the photos, newest first, with their dates', () => {
     const newer = formatCalendarDate('2026-03-01');
-    const older = formatCalendarDate('2026-01-10');
-    expect(timeline).toContain(newer);
-    expect(timeline).toContain(older);
+    const older = formatCalendarDate('2026-01-05');
+    expect(timeline).toContain('src="/api/photos/ph2"');
+    expect(timeline).toContain('src="/api/photos/ph0"');
+    // The reserved aspect-ratio box is what keeps the page from reflowing as photos arrive.
+    expect(timeline).toContain('--photo-ratio:900 / 1200');
     expect(timeline).toContain('74.5 kg');
-    expect(timeline).toContain('12');
-    // Newest first, by calendar date.
+    expect(timeline.indexOf(newer)).toBeGreaterThanOrEqual(0);
     expect(timeline.indexOf(newer)).toBeLessThan(timeline.indexOf(older));
   });
 
-  it('shows body photos and the clear no-photo state for an imported snapshot', () => {
-    expect(timeline).toContain('src="/api/photos/ph2"');
-    // The reserved aspect-ratio box is what keeps the page from reflowing as photos arrive.
-    expect(timeline).toContain('--photo-ratio:900 / 1200');
-    expect(timeline).toContain('No photo');
+  it('lists an entry without a photo under the charts, not on the timeline', () => {
+    expect(timeline).not.toContain(formatCalendarDate('2026-01-10'));
+    expect(charts).toContain('1 entry without a photo');
+    expect(charts).toContain(`href="/u/${USERNAME}/day/2026-01-10"`);
   });
 
   it('renders one snapshot in full, with sanitized Markdown notes', () => {
@@ -188,9 +195,9 @@ describe('a public profile publishes the read-only product', () => {
     expect(compare).toContain('Later');
     expect(compare).toContain('<select');
     expect(compare).toContain('Change');
-    expect(compare).toContain('50 days apart');
+    expect(compare).toContain('55 days apart');
     // A delta is readable as text, sign included, never as colour alone.
-    expect(compare).toMatch(/[−-]3\.5 kg|-3\.5 kg/);
+    expect(compare).toMatch(/[−-]3\.8 kg/);
   });
 
   it('publishes the automatic charts', () => {

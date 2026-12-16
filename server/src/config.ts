@@ -20,8 +20,9 @@ export class ConfigError extends Error {
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
 /**
- * Defaults are exactly the table in `architecture/05-server-runtime.md` § Configuration. The two
- * `RAVIFI_ADMIN_*` settings are an operator option outside that table.
+ * Defaults are exactly the table in `architecture/05-server-runtime.md` § Configuration, except that
+ * the three `RAVIFI_VAPID_*` settings are optional. The two `RAVIFI_ADMIN_*` settings are an
+ * operator option outside that table.
  */
 const envSchema = z.object({
   RAVIFI_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -43,18 +44,49 @@ const envSchema = z.object({
     .startsWith('http://', 'Must be an http:// URL')
     .optional(),
   RAVIFI_ADMIN_ACCOUNT_ID: z.string().min(1).optional(),
+  // The shapes `npx web-push generate-vapid-keys` prints. A wrong key would otherwise stay unnoticed
+  // until the first reminder failed. The messages never repeat the value.
+  RAVIFI_VAPID_PUBLIC_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{87}$/, 'Must be a VAPID public key')
+    .optional(),
+  RAVIFI_VAPID_PRIVATE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/, 'Must be a VAPID private key')
+    .optional(),
+  RAVIFI_VAPID_SUBJECT: z
+    .string()
+    .regex(/^(?:mailto:|https:\/\/)\S+$/, 'Must be a mailto: or https:// address')
+    .optional(),
 });
 
-/** Half of the admin sign-in option is a mistake, never a quieter way to turn it off. */
+/** Half of an option is a mistake, never a quieter way to turn it off. */
 const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
   const { RAVIFI_ADMIN_VERIFY_URL: url, RAVIFI_ADMIN_ACCOUNT_ID: id } = env;
-  if ((url === undefined) === (id === undefined)) return;
-  ctx.addIssue({
-    code: z.ZodIssueCode.custom,
-    path: [url === undefined ? 'RAVIFI_ADMIN_VERIFY_URL' : 'RAVIFI_ADMIN_ACCOUNT_ID'],
-    message: 'RAVIFI_ADMIN_VERIFY_URL and RAVIFI_ADMIN_ACCOUNT_ID must be set together',
-  });
+  if ((url === undefined) !== (id === undefined)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [url === undefined ? 'RAVIFI_ADMIN_VERIFY_URL' : 'RAVIFI_ADMIN_ACCOUNT_ID'],
+      message: 'RAVIFI_ADMIN_VERIFY_URL and RAVIFI_ADMIN_ACCOUNT_ID must be set together',
+    });
+  }
+
+  const missing = VAPID_SETTINGS.filter((name) => env[name] === undefined);
+  if (missing.length === VAPID_SETTINGS.length) return;
+  for (const name of missing) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: [name],
+      message: 'the three RAVIFI_VAPID_ settings must be set together',
+    });
+  }
 });
+
+const VAPID_SETTINGS = [
+  'RAVIFI_VAPID_PUBLIC_KEY',
+  'RAVIFI_VAPID_PRIVATE_KEY',
+  'RAVIFI_VAPID_SUBJECT',
+] as const;
 
 /** An empty string is an absent variable, not a value that should coerce to `0` or `''`. */
 function present(env: Record<string, string | undefined>): Record<string, string> {
@@ -89,6 +121,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   const raw = parsed.data;
   const { RAVIFI_ADMIN_VERIFY_URL: verifyUrl, RAVIFI_ADMIN_ACCOUNT_ID: accountId } = raw;
+  const {
+    RAVIFI_VAPID_PUBLIC_KEY: publicKey,
+    RAVIFI_VAPID_PRIVATE_KEY: privateKey,
+    RAVIFI_VAPID_SUBJECT: subject,
+  } = raw;
   return {
     env: raw.RAVIFI_ENV,
     host: raw.RAVIFI_HOST,
@@ -104,6 +141,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sessionTtlDays: raw.RAVIFI_SESSION_TTL_DAYS,
     logLevel: raw.RAVIFI_LOG_LEVEL,
     adminSignIn: verifyUrl && accountId ? { verifyUrl, accountId } : null,
+    vapid: publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null,
   };
 }
 
@@ -127,6 +165,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     sessionTtlDays: 30,
     logLevel: 'silent',
     adminSignIn: null,
+    vapid: null,
   };
   return { ...base, ...overrides };
 }

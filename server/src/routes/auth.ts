@@ -20,6 +20,7 @@ import { DomainError } from '../lib/errors.js';
 import { createAccountService } from '../services/account.js';
 import { createAdminSignInService } from '../services/admin-sign-in.js';
 import { createAuthService } from '../services/auth.js';
+import { createNotificationService } from '../services/notifications.js';
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -61,6 +62,7 @@ function emailKey(request: FastifyRequest): string | null {
 const authRoutes: FastifyPluginAsync = async (app) => {
   const auth = createAuthService(app.deps);
   const accounts = createAccountService(app.deps);
+  const notifications = createNotificationService(app.deps);
 
   /**
    * A second rate-limit bucket for the same route, keyed by something only the parsed body knows.
@@ -117,7 +119,15 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     },
   );
 
+  /**
+   * A body is optional and never a reason to refuse: signing out has to work. The endpoint is this
+   * browser's own push subscription, which must not outlive the session it was made in.
+   */
   app.post('/auth/sign-out', async (request, reply) => {
+    const { endpoint } = (request.body ?? {}) as { endpoint?: unknown };
+    if (request.account && typeof endpoint === 'string') {
+      notifications.forgetBrowser(request.account, endpoint);
+    }
     await app.clearSession(request, reply);
     return reply.status(204).send();
   });

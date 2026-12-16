@@ -368,21 +368,31 @@ describe('PATCH /api/snapshots/:snapshotId', () => {
     expect(await t.deps.media.exists(photoId)).toBe(true);
   });
 
-  it('refuses to save a photo-less imported snapshot without a photo part', async () => {
+  it('saves a photo-less imported snapshot without a photo part, and it stays photo-less', async () => {
     const { t, account } = await setUp();
     const imported = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: false });
     expect(imported.photo).toBeNull();
 
-    const response = await save(t, account, 'PATCH', `/api/snapshots/${imported.id}`, {
-      payload: input({ date: '2025-01-09', pullUps: 3 }),
-    });
+    // An untouched file input sends an empty part, which means the same as no part at all.
+    for (const [pullUps, photo] of [
+      [3, undefined],
+      [4, null],
+    ] as const) {
+      const response = await save(t, account, 'PATCH', `/api/snapshots/${imported.id}`, {
+        payload: input({ date: '2025-01-09', pullUps }),
+        photo,
+      });
 
-    expect(response.statusCode).toBe(409);
-    expect(body<ApiErrorBody>(response.payload).error.code).toBe('photo_required');
-    expect(t.deps.repos.snapshots.findById(account.id, imported.id)?.pullUps).toBeNull();
+      expect(response.statusCode).toBe(200);
+      expect(body<SnapshotResponse>(response.payload).snapshot).toMatchObject({
+        pullUps,
+        photo: null,
+      });
+      expect(t.deps.repos.snapshots.findById(account.id, imported.id)?.pullUps).toBe(pullUps);
+    }
   });
 
-  it('accepts that same snapshot once a photo is supplied', async () => {
+  it('gives a photo-less snapshot its first photo when one is supplied', async () => {
     const { t, account } = await setUp();
     const imported = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: false });
 
@@ -392,7 +402,10 @@ describe('PATCH /api/snapshots/:snapshotId', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(body<SnapshotResponse>(response.payload).snapshot.photo).not.toBeNull();
+    const { snapshot } = body<SnapshotResponse>(response.payload);
+    expect(snapshot.pullUps).toBe(3);
+    expect(snapshot.photo).not.toBeNull();
+    expect(await t.deps.media.exists(snapshot.photo?.id ?? '')).toBe(true);
   });
 
   it('replaces a photo commit-first, then unlinks the previous file', async () => {

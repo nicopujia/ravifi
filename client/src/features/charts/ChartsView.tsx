@@ -11,6 +11,9 @@
  * Above each chart stands the number a person came for: the most recent value of every line, with
  * the day it was measured. With two lines, the same row is the legend. The caption of each chart is
  * derived from the definition too, so a chart cannot describe itself as something the data is not.
+ *
+ * The charts use every entry, with or without a photo. The ones without are listed underneath,
+ * because no other view shows them.
  */
 
 import { useMemo } from 'react';
@@ -25,6 +28,7 @@ import {
   chartUnitLine,
   toChartSeries,
 } from './chartModel';
+import { EntriesWithoutPhoto } from './EntriesWithoutPhoto';
 import styles from './ChartsView.module.css';
 
 function ChartPanel({ definition }: { definition: ChartDefinition }): ReactElement {
@@ -102,6 +106,8 @@ export function ChartsView(): ReactElement {
           <ChartPanel key={definition.id} definition={definition} />
         ))}
       </div>
+
+      <EntriesWithoutPhoto />
     </section>
   );
 }

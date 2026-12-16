@@ -23,4 +23,7 @@ export {
   filledMetrics,
 } from './snapshotMetrics';
 
+export { hasPhoto } from './photoEntries';
+export type { PhotoSnapshot } from './photoEntries';
+
 export { chartsPath, comparePath, snapshotDetailPath } from './paths';

@@ -4,7 +4,7 @@
  * § Authorization enforcement points).
  */
 
-import { normalizeEmail, normalizeUsername } from '@ravifi/shared';
+import { normalizeEmail, normalizeUsername, type ReminderFrequency } from '@ravifi/shared';
 import { mapAccountRow } from '../lib/session-store.js';
 import { requireRow, toSqlBoolean, type PrepareFn } from './sql.js';
 import type { AccountRow, Clock, IdGenerator } from '../types.js';
@@ -37,14 +37,15 @@ export interface AccountsRepository {
   markVerified(accountId: string): AccountRow | undefined;
   updateUsername(accountId: string, username: string): AccountRow | undefined;
   updateProfileVisibility(accountId: string, isPublic: boolean): AccountRow | undefined;
+  updateReminderFrequency(accountId: string, frequency: ReminderFrequency): AccountRow | undefined;
   updatePasswordHash(accountId: string, passwordHash: string): AccountRow | undefined;
-  /** Cascades snapshots, photos, sessions, tokens and staged imports. */
+  /** Cascades snapshots, photos, sessions, tokens, push subscriptions and staged imports. */
   deleteById(accountId: string): boolean;
   countAll(): number;
 }
 
 const COLUMNS = `id, username, username_lower, email, email_lower, password_hash,
-                 email_verified_at, profile_public, created_at, updated_at`;
+                 email_verified_at, profile_public, reminder_frequency, created_at, updated_at`;
 
 export function createAccountsRepository(
   prepare: PrepareFn,
@@ -114,6 +115,16 @@ export function createAccountsRepository(
       const nowIso = clock.nowIso();
       prepare('UPDATE accounts SET profile_public = ?, updated_at = ? WHERE id = ?').run(
         toSqlBoolean(isPublic),
+        nowIso,
+        accountId,
+      );
+      return selectBy('id', accountId);
+    },
+
+    updateReminderFrequency(accountId, frequency) {
+      const nowIso = clock.nowIso();
+      prepare('UPDATE accounts SET reminder_frequency = ?, updated_at = ? WHERE id = ?').run(
+        frequency,
         nowIso,
         accountId,
       );

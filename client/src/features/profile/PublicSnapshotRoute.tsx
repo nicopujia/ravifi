@@ -37,8 +37,7 @@ function MissingSnapshot({ date, profilePath }: { date: string; profilePath: str
         }
       >
         <p>
-          This journal has nothing recorded for <code>{date}</code>. The timeline lists every day
-          it does have.
+          This journal has nothing recorded for <code>{date}</code>.
         </p>
       </EmptyState>
     </div>

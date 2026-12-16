@@ -1,6 +1,6 @@
 /*
- * One entry on the sheet: a print and what was measured that day. There is no card around it. The
- * newest entry takes the full width; every older one is a small print with a ledger beneath.
+ * One entry on the sheet: a print and the day it was taken. There is no card around it. The newest
+ * entry takes the full width; every older one is a small print with a single line beneath.
  */
 
 .entry {
@@ -8,32 +8,28 @@
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .media {
   min-inline-size: 0;
 }
 
-/* Small prints share one frame so the rows line up. A photo of another shape is shown whole inside
-   it, never cropped (functional/08 § Legibility and accessibility). */
-.entry:not(.latest) .media .photo {
-  aspect-ratio: 3 / 4;
-}
+/* Small prints are laid out in rows of one height. Each print asks for the width its own shape has at
+   the row height, and grows by that same shape, so a row fills the sheet and stays level while every
+   photo is shown whole, without bars beside it (functional/08 § Legibility and accessibility). The
+   limit keeps a short last row from being blown up. */
+.entry:not(.latest) {
+  --print-width: calc(var(--print-ratio) * var(--row-height));
 
-/* An entry without a photo keeps a short label in place of the print, so a long imported history of
-   measurements alone does not become a wall of empty frames. */
-.entry .media .missing {
-  aspect-ratio: auto;
-  flex-direction: row;
-  padding: var(--space-2);
+  flex: var(--print-ratio) 1 var(--print-width);
+  max-inline-size: calc(var(--print-width) * var(--row-growth));
 }
 
 .text {
   display: flex;
   min-inline-size: 0;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
 .heading {
@@ -42,8 +38,17 @@
   gap: var(--space-1);
 }
 
+/* Small enough on a phone to stay on one line under the narrowest print. */
 .date {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+}
+
+.weight {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-snug);
 }
 
 /* The whole entry is the hit area of the one link it contains. */
@@ -75,7 +80,7 @@
 /* -- the newest entry ---------------------------------------------------------------------- */
 
 .latest {
-  grid-column: 1 / -1;
+  flex: 0 0 100%;
   gap: var(--space-4);
 }
 
@@ -105,12 +110,15 @@
 
 /* --bp-md: the newest photograph sits beside its numbers. */
 @media (min-width: 48rem) {
+  .date {
+    font-size: var(--font-size-md);
+  }
+
   .latest {
     display: grid;
     align-items: end;
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
     gap: var(--space-6);
-    padding-block-end: var(--space-4);
   }
 
   .latest .media {

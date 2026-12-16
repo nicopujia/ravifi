@@ -34,6 +34,8 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   import_staging_expired: 'The import preview expired. Upload the file again.',
   payload_too_large: 'That upload is larger than the allowed size.',
   rate_limited: 'Too many requests. Try again shortly.',
+  push_failed: 'The push service did not accept the notification.',
+  push_unavailable: 'This server is not set up to send notifications.',
   internal_error: 'Something went wrong on our side.',
 };
 

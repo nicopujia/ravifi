@@ -7,7 +7,7 @@
  *
  * The snapshot form, from `functional/03-snapshots.md`:
  *
- * - § Photo selection and processing — a photo is required for every interactive save, and its
+ * - § Photo selection and processing — a photo is required for a new snapshot, and its
  *   absence is reported about the photo specifically rather than as a generic form failure.
  * - § Explicit save and unsaved changes — a dirty form warns before the router takes the person
  *   somewhere else, and answering "keep editing" (Escape) leaves every entered value in place.
@@ -74,7 +74,7 @@ test.describe('the snapshot form', () => {
 
     // Choosing a photo answers the complaint, and the same submission then goes through.
     await libraryInput(page).setInputFiles(await fixturePhotoPath(900, 1200, 3));
-    await expect(page.getByText('New photo ready. It replaces what is stored when you save.')).toBeVisible();
+    await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
     await expect(photoError).toHaveCount(0);
     await page.getByRole('button', { name: 'Save snapshot' }).click();
     await page.waitForURL(/\/snapshots\/2026-02-02$/, { timeout: 20_000 });
@@ -84,7 +84,7 @@ test.describe('the snapshot form', () => {
     await page.goto('/snapshots/new');
     await libraryInput(page).setInputFiles(await fixturePhotoPath(900, 1200, 3));
     // The picker decodes and re-encodes through a canvas, so wait for the result, not a timeout.
-    await expect(page.getByText('New photo ready. It replaces what is stored when you save.')).toBeVisible();
+    await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
     await page.getByLabel('Weight').fill('71.5');
 
     // Navigating away in-app must be blocked by the router blocker behind the dirty guard.
@@ -104,7 +104,7 @@ test.describe('the snapshot form', () => {
     await expect(dialog).toHaveCount(0);
     await expect(page).toHaveURL(/\/snapshots\/new/);
     await expect(page.getByLabel('Weight')).toHaveValue('71.5');
-    await expect(page.getByText('New photo ready. It replaces what is stored when you save.')).toBeVisible();
+    await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
 
     // And the guard is still armed: it warns again rather than letting the second attempt through.
     await page

@@ -9,9 +9,9 @@
  * - **Blank is "not tested"**: every metric is a raw string held exactly as typed, and the ONLY
  *   converter is `parseSnapshotFormValues` from `@ravifi/shared`, which maps blank to `null` and
  *   `'0'` to a tested zero. There is no second parser here, and no coercion between the two.
- * - **A photo is required for any interactive save** (§ Photo selection and processing), which
- *   includes editing a photo-less imported snapshot: it stays viewable and deletable, and the form
- *   says plainly that a photo must be added before it can be saved.
+ * - **A photo is required for a new snapshot** (§ Photo selection and processing) and never for an
+ *   edit: a stored photo stays unless it is replaced, and a snapshot that came from an import
+ *   without one can be saved as it is or given its first photo here.
  * - **One snapshot per date** (§ Date behavior and uniqueness): an occupied date is never a
  *   duplicate and never an overwrite. The occupant is identified and offered for editing, and
  *   leaving a dirty form to open it goes through the unsaved-changes warning.
@@ -232,7 +232,8 @@ export function SnapshotForm({
     },
   });
 
-  const hasPhoto = photo !== null || (existing?.photo ?? null) !== null;
+  const photoRequired = existing === null;
+  const photoMissing = photoRequired && photo === null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -240,10 +241,10 @@ export function SnapshotForm({
 
     const { input, errors } = validate();
     setFieldErrors(errors);
-    setPhotoError(hasPhoto ? null : messageForFieldCode('photo_required'));
+    setPhotoError(photoMissing ? messageForFieldCode('photo_required') : null);
 
     // A taken date is answered by the conflict notice below, never by a duplicate or an overwrite.
-    if (input === null || !hasPhoto || conflictDate !== null) return;
+    if (input === null || photoMissing || conflictDate !== null) return;
 
     save.mutate(buildSnapshotFormData(input, photo === null ? null : photo.blob));
   }
@@ -277,16 +278,6 @@ export function SnapshotForm({
           </Banner>
         )}
 
-        {existing !== null && existing.photo === null && photo === null ? (
-          <Banner kind="warning" title="This snapshot has no photo">
-            <p>
-              It was created by an import, which is the only way a snapshot can exist without a
-              photo. You can view and delete it as it is, but this edit cannot be saved until you
-              add a photo.
-            </p>
-          </Banner>
-        ) : null}
-
         {showSubmitError ? (
           <Banner kind="error" title="This snapshot was not saved">
             <p>{messageForApiError(submitError)}</p>
@@ -297,6 +288,7 @@ export function SnapshotForm({
         <div className={styles.photo}>
           <PhotoPicker
             idPrefix={idPrefix}
+            required={photoRequired}
             existing={existing?.photo ?? null}
             selected={photo}
             onSelected={setPhoto}

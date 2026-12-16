@@ -1,6 +1,0 @@
-/* --bp-md: the top bar shows "New snapshot" in full, directly above this control. */
-@media (min-width: 48rem) {
-  .phoneOnly {
-    display: none;
-  }
-}

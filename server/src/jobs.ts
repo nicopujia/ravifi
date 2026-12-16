@@ -9,10 +9,12 @@
 import { readdir, stat, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { photoPath, photosRoot } from './lib/paths.js';
+import { createReminderDispatcher } from './services/notifications.js';
 import type { Deps, Logger } from './types.js';
 
 export const EXPIRED_CLEANUP_INTERVAL_MS = 60 * 60_000;
 export const PHOTO_GC_INTERVAL_MS = 60 * 60_000;
+export const REMINDER_DISPATCH_INTERVAL_MS = 60_000;
 
 /** A photo file or row younger than this may still belong to an in-flight write. */
 export const PHOTO_GRACE_MS = 60 * 60_000;
@@ -184,8 +186,13 @@ export async function photoGc(deps: Deps): Promise<void> {
   }
 }
 
-/** Register the two jobs of `architecture/05` § Background jobs on a runner. */
+/** Register the jobs of `architecture/05` § Background jobs on a runner. */
 export function registerCoreJobs(runner: JobRunner, deps: Deps): void {
   runner.register('expired-cleanup', EXPIRED_CLEANUP_INTERVAL_MS, () => expiredCleanup(deps));
   runner.register('photo-gc', PHOTO_GC_INTERVAL_MS, () => photoGc(deps));
+  runner.register(
+    'reminder-dispatch',
+    REMINDER_DISPATCH_INTERVAL_MS,
+    createReminderDispatcher(deps),
+  );
 }

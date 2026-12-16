@@ -1,7 +1,7 @@
 /**
  * `/settings` — the index (`architecture/06-client-architecture.md` § Route table).
  *
- * Three destinations and one action. Nothing is edited here: the index says what each section
+ * Four destinations and one action. Nothing is edited here: the index says what each section
  * decides and what it is currently set to, so a person can see the state of their account without
  * opening each page. Profile visibility is the one state worth stating on the index, because it
  * is the only setting that changes who can see the journal at all.
@@ -11,9 +11,9 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Banner, Button, ChevronRightIcon } from '../../ui';
-import { api } from '../../lib/api';
 import { useConnectivity } from '../../lib/connectivity';
 import { messageForApiError } from '../../lib/messages';
+import { signOut } from '../../lib/push';
 import { useResetQueries, useSession } from '../../lib/queries';
 import { SettingsPage, SettingsSection } from './SettingsPage';
 import styles from './SettingsIndexRoute.module.css';
@@ -29,6 +29,11 @@ const DESTINATIONS: Destination[] = [
     to: '/settings/profile',
     title: 'Profile visibility',
     description: 'Keep the journal private, or publish it at a link you choose to share.',
+  },
+  {
+    to: '/settings/notifications',
+    title: 'Notifications',
+    description: 'Get a reminder to take a progress photo, as often as you choose.',
   },
   {
     to: '/settings/portability',
@@ -53,11 +58,11 @@ export default function SettingsIndexRoute(): ReactElement {
 
   const account = session.data?.account ?? null;
 
-  async function signOut(): Promise<void> {
+  async function leave(): Promise<void> {
     setSigningOut(true);
     setSignOutError(null);
     try {
-      await api.post('/api/auth/sign-out');
+      await signOut();
       // The cache holds this account's snapshots and session; none of it survives.
       resetQueries();
       await navigate('/', { replace: true });
@@ -117,7 +122,7 @@ export default function SettingsIndexRoute(): ReactElement {
             variant="quiet"
             loading={signingOut}
             onClick={() => {
-              void signOut();
+              void leave();
             }}
           >
             Sign out

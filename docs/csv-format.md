@@ -156,5 +156,5 @@ snapshots have photos; and the photos themselves.
 Creating a snapshot in the app always requires a photo. Import is the one exception: it can create a
 snapshot with no photo.
 
-Such a snapshot behaves normally — you can view it, compare it, chart it, export it, and delete it.
-The one restriction is that editing it in the app cannot be saved until you add a photo.
+You can view it, edit it, chart it, export it, and delete it. It is listed under the charts. The
+timeline and comparison show only snapshots with a photo, so it joins them once you add one.

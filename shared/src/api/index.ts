@@ -5,6 +5,7 @@
  */
 
 import type { DateString } from '../calendar/index.js';
+import type { ReminderFrequency } from '../notifications/index.js';
 
 /* ------------------------------------------------------------------ *
  * Error envelope (`architecture/04-api-contract.md` § Error envelope)
@@ -27,6 +28,8 @@ export type ApiErrorCode =
   | 'import_staging_expired'
   | 'payload_too_large'
   | 'rate_limited'
+  | 'push_failed'
+  | 'push_unavailable'
   | 'internal_error';
 
 export interface ApiErrorBody {
@@ -55,6 +58,8 @@ export const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'import_staging_expired',
   'payload_too_large',
   'rate_limited',
+  'push_failed',
+  'push_unavailable',
   'internal_error',
 ];
 
@@ -63,7 +68,8 @@ export const API_ERROR_CODES: readonly ApiErrorCode[] = [
  * malformed input, 401 unauthenticated/invalid credentials, 403 forbidden and
  * `email_unverified`, 404 not found, 409 all conflict codes, 413 payload too
  * large, 422 `photo_unprocessable` and `import_file_invalid`, 429 rate limited,
- * 500 internal.
+ * 500 internal, 502 when the push service refused a notification, 503 when this
+ * server has no push keys.
  */
 export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   validation_failed: 400,
@@ -82,6 +88,8 @@ export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   photo_unprocessable: 422,
   import_file_invalid: 422,
   rate_limited: 429,
+  push_failed: 502,
+  push_unavailable: 503,
   internal_error: 500,
 };
 
@@ -140,6 +148,15 @@ export interface SnapshotInput {
 export interface PublicProfileDto {
   username: string;
   snapshots: SnapshotDto[];
+}
+
+/** One browser that asked for notifications. Its push keys never leave the server. */
+export interface NotificationDeviceDto {
+  id: string;
+  endpoint: string;
+  timeZone: string;
+  /** Calendar date of the next reminder in `timeZone`; `null` if the server cannot resolve it. */
+  nextReminder: DateString | null;
 }
 
 /* ------------------------------------------------------------------ *
@@ -213,6 +230,14 @@ export interface SessionResponse {
   account: AccountDto | null;
 }
 
+/**
+ * `POST /api/auth/sign-out` -> `204`. `endpoint` is this browser's push subscription, when it has
+ * one, so a signed-out device stops getting the account's notifications.
+ */
+export interface SignOutRequest {
+  endpoint?: string;
+}
+
 /** `POST /api/auth/email-verification/confirm` -> `200`. */
 export interface EmailVerificationConfirmRequest {
   token: string;
@@ -260,6 +285,29 @@ export interface SnapshotResponse {
 export type SnapshotCreateRequest = SnapshotInput;
 export type SnapshotUpdateRequest = SnapshotInput;
 
+/**
+ * `GET /api/notifications`, and the answer of every change to them except removal:
+ * `PATCH /api/notifications` and `PUT /api/notifications/devices`.
+ */
+export interface NotificationsResponse {
+  /** The VAPID key a browser subscribes with; `null` when this server has no push keys. */
+  publicKey: string | null;
+  frequency: ReminderFrequency;
+  devices: NotificationDeviceDto[];
+}
+
+/** `PATCH /api/notifications` -> `200`. */
+export interface NotificationsPatchRequest {
+  frequency: ReminderFrequency;
+}
+
+/** `PUT /api/notifications/devices` -> `200`; an upsert keyed by `endpoint`. */
+export interface NotificationDevicePutRequest {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  timeZone: string;
+}
+
 /** `GET /api/public/profiles/:username` -> `200` while the profile is public. */
 export type PublicProfileResponse = PublicProfileDto;
 
@@ -286,10 +334,12 @@ export interface HealthResponse {
 export const QUERY_KEYS: {
   session: readonly ['session'];
   snapshots: readonly ['snapshots'];
+  notifications: readonly ['notifications'];
   publicProfile: (username: string) => readonly ['publicProfile', string];
 } = {
   session: ['session'],
   snapshots: ['snapshots'],
+  notifications: ['notifications'],
   publicProfile: (username: string) => ['publicProfile', username],
 };
 

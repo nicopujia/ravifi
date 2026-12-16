@@ -50,6 +50,7 @@ const ChartsRoute = lazy(() => import('../features/charts/ChartsRoute'));
 const SettingsIndexRoute = lazy(() => import('../features/settings/SettingsIndexRoute'));
 const ProfileSettingsRoute = lazy(() => import('../features/settings/ProfileSettingsRoute'));
 const PortabilityRoute = lazy(() => import('../features/settings/PortabilityRoute'));
+const NotificationsRoute = lazy(() => import('../features/settings/NotificationsRoute'));
 const AccountSettingsRoute = lazy(() => import('../features/settings/AccountSettingsRoute'));
 
 /* -- public profiles -------------------------------------------------------------------------- */
@@ -124,6 +125,7 @@ export const routes: RouteObject[] = [
                   { path: 'compare', element: <CompareRoute /> },
                   { path: 'charts', element: <ChartsRoute /> },
                   { path: 'settings/profile', element: <ProfileSettingsRoute /> },
+                  { path: 'settings/notifications', element: <NotificationsRoute /> },
                   { path: 'settings/portability', element: <PortabilityRoute /> },
                 ],
               },

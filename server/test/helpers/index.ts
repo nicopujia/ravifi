@@ -6,6 +6,7 @@
 export { createTestApp, type TestApp, type TestAppOverrides } from './app.js';
 export { FixedClock, DEFAULT_TEST_NOW } from './clock.js';
 export { MemoryMailer } from './mail.js';
+export { MemoryPush, fixtureDevice, generateVapid } from './push.js';
 export { fixtureJpeg, fixtureZip, type ZipEntry } from './fixtures.js';
 export {
   seedAccount,

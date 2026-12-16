@@ -51,6 +51,10 @@ const VALIDATION_CODES = [
   'token_required',
   'staging_id_required',
   'conflict_policy_invalid',
+  'endpoint_invalid',
+  'push_key_invalid',
+  'time_zone_invalid',
+  'frequency_invalid',
 ] as const;
 
 /** The stable codes the shared CSV header and row codecs emit. */

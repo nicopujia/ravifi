@@ -27,12 +27,14 @@ import styles from './PhotoPicker.module.css';
 export interface PhotoPickerProps {
   /** Ids inside this section are derived from this, so two forms on one page cannot collide. */
   idPrefix: string;
+  /** A new snapshot needs a photo; an edit can be saved without one. */
+  required: boolean;
   /** The photo already stored on the snapshot being edited, or `null`. */
   existing: PhotoDto | null;
   /** The photo chosen in this session and not yet saved, or `null`. */
   selected: SelectedPhoto | null;
   onSelected(photo: SelectedPhoto): void;
-  /** Drops an unsaved selection and goes back to the stored photo. */
+  /** Drops an unsaved selection and goes back to the stored photo, or to none. */
   onCleared(): void;
   /** A photo-specific error: undecodable file, or the server refusing the image. */
   error?: string;
@@ -48,6 +50,7 @@ const GENERIC_FAILURE = 'That image could not be processed. Choose a different p
 
 export function PhotoPicker({
   idPrefix,
+  required,
   existing,
   selected,
   onSelected,
@@ -94,11 +97,19 @@ export function PhotoPicker({
 
   const hasPhoto = selected !== null || existing !== null;
 
-  const status = selected
-    ? 'New photo ready. It replaces what is stored when you save.'
-    : existing !== null
-      ? 'This is the stored photo. Choosing a new one replaces it when you save.'
-      : 'A photo is required before this snapshot can be saved.';
+  let status: string;
+  if (selected !== null) {
+    status =
+      existing === null
+        ? 'New photo ready. It is stored when you save.'
+        : 'New photo ready. It replaces what is stored when you save.';
+  } else if (existing !== null) {
+    status = 'This is the stored photo. Choosing a new one replaces it when you save.';
+  } else {
+    status = required
+      ? 'A photo is required before this snapshot can be saved.'
+      : 'This snapshot has no photo. You can add one, or save without it.';
+  }
 
   return (
     <fieldset
@@ -108,11 +119,14 @@ export function PhotoPicker({
       aria-describedby={describedBy}
     >
       <legend className={styles.legend}>
-        Photo<span className={styles.requirement}> (required)</span>
+        Photo
+        <span className={styles.requirement}>
+          {required ? ' (required)' : existing === null ? ' (optional)' : null}
+        </span>
       </legend>
 
-      {/* With no photo yet there is no empty print to scroll past: one short dashed box holds the
-          requirement and the two ways to satisfy it. */}
+      {/* With no photo yet there is no empty print to scroll past: one short dashed box says whether
+          one is needed and holds the two ways to add it. */}
       <div className={hasPhoto ? styles.filled : styles.blank}>
         {selected ? (
           <Photo
@@ -171,9 +185,9 @@ export function PhotoPicker({
             <ImageIcon size={18} />
             Choose from library
           </Button>
-          {selected && existing !== null ? (
+          {selected && !required ? (
             <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
-              Keep the stored photo
+              {existing === null ? 'Remove this photo' : 'Keep the stored photo'}
             </Button>
           ) : null}
         </div>

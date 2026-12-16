@@ -3,7 +3,8 @@
 Ravifi works as an ordinary website. You do not need to install it to create an account, log
 snapshots, or look at your progress.
 
-Installing it opens Ravifi in its own window instead of a browser tab.
+Installing it opens Ravifi in its own window instead of a browser tab. On an iPhone or iPad it is
+also the only way to get notifications.
 
 ## If your browser offers to install it
 
@@ -39,6 +40,25 @@ Look for the install icon at the right-hand end of the address bar, or open the 
 choose **Install Ravifi**. Desktop Safari uses **File → Add to Dock**.
 
 Desktop Firefox does not support installing web apps. Ravifi still works normally in a Firefox tab.
+
+## Turning on notifications
+
+Ravifi can send a notification when it is time for a progress photo. It is off until you turn it on:
+
+1. Open **Settings → Notifications**. On an iPhone or iPad, do this in the installed app.
+2. Choose **Turn on notifications**, and allow them when your device asks.
+
+One comes on the 1st of every month, at about 10 in the morning where you are. On the same page you
+can choose every week, twice a month, or every 3 months instead. Each phone or computer is turned on
+separately, and signing out turns it off there.
+
+If you said no when your device asked, only you can change that, in your device's settings:
+
+- **iPhone and iPad**: Settings → Notifications → Ravifi.
+- **Android**: press and hold the Ravifi icon, then App info → Notifications.
+- **Chrome or Edge on a computer**: the icon at the left of the address bar → Site settings →
+  Notifications.
+- **Safari on a Mac**: Safari → Settings → Websites → Notifications.
 
 ## Working offline
 

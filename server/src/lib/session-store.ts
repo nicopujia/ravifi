@@ -7,6 +7,7 @@
  */
 
 import type Database from 'better-sqlite3';
+import type { ReminderFrequency } from '@ravifi/shared';
 import { generateToken, hashToken } from './crypto.js';
 import type { AccountRow, Clock, IdGenerator } from '../types.js';
 
@@ -37,6 +38,7 @@ interface AccountColumns {
   password_hash: string;
   email_verified_at: string | null;
   profile_public: number;
+  reminder_frequency: ReminderFrequency;
   created_at: string;
   updated_at: string;
 }
@@ -59,6 +61,7 @@ export function mapAccountRow(row: AccountColumns): AccountRow {
     passwordHash: row.password_hash,
     emailVerifiedAt: row.email_verified_at,
     profilePublic: row.profile_public === 1,
+    reminderFrequency: row.reminder_frequency,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

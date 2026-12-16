@@ -2,6 +2,9 @@
  * Side-by-side comparison, written once for both viewers
  * (`functional/04-progress-views.md` § Side-by-side comparison).
  *
+ * Comparison is between photographs, so only entries with a photo can be chosen, and it opens on the
+ * oldest and the newest of them.
+ *
  * Five rules are load-bearing here:
  *
  * 1. The two photos stay side by side **including on mobile**. The grid is two columns at every
@@ -33,7 +36,6 @@ import {
   Banner,
   ChevronDownIcon,
   EmptyState,
-  MissingPhoto,
   Photo,
   VisuallyHidden,
   cx,
@@ -46,6 +48,7 @@ import {
   deltaValueText,
   filledMetrics,
 } from '../timeline/snapshotMetrics';
+import { hasPhoto, type PhotoSnapshot } from '../timeline/photoEntries';
 import styles from './CompareView.module.css';
 
 interface Selection {
@@ -55,8 +58,8 @@ interface Selection {
 
 interface SideProps {
   role: 'earlier' | 'later';
-  snapshot: SnapshotDto;
-  options: SnapshotDto[];
+  snapshot: PhotoSnapshot;
+  options: PhotoSnapshot[];
   onSelect(snapshotId: string): void;
 }
 
@@ -73,17 +76,13 @@ function ComparisonSide({ role, snapshot, options, onSelect }: SideProps): React
   return (
     <div className={styles.side}>
       <div className={styles.media}>
-        {photo === null ? (
-          <MissingPhoto className={styles.photo} />
-        ) : (
-          <Photo
-            className={styles.photo}
-            src={photo.url}
-            width={photo.width}
-            height={photo.height}
-            alt={`${copy.title} progress photo, from ${formatCalendarDateLong(snapshot.date)}`}
-          />
-        )}
+        <Photo
+          className={styles.photo}
+          src={photo.url}
+          width={photo.width}
+          height={photo.height}
+          alt={`${copy.title} progress photo, from ${formatCalendarDateLong(snapshot.date)}`}
+        />
       </div>
 
       {/* The caption IS the picker: the native select lies transparent over the date, so
@@ -186,12 +185,8 @@ function ComparisonTableRow({ row }: { row: ComparisonRow }): ReactElement {
  * The shape both photo frames share: the taller of the two photos. Equal frames keep the two bodies
  * at a comparable size, and each photo is still shown whole inside its frame.
  */
-function sharedRatio(earlier: SnapshotDto, later: SnapshotDto): CSSProperties {
-  const shapes = [earlier.photo, later.photo].filter((photo) => photo !== null);
-  const tallest = shapes.reduce<{ width: number; height: number }>(
-    (best, photo) => (photo.width / photo.height < best.width / best.height ? photo : best),
-    shapes[0] ?? { width: 3, height: 4 },
-  );
+function sharedRatio({ photo: a }: PhotoSnapshot, { photo: b }: PhotoSnapshot): CSSProperties {
+  const tallest = a.width / a.height < b.width / b.height ? a : b;
   return {
     '--compare-ratio': `${String(tallest.width)} / ${String(tallest.height)}`,
   } as CSSProperties;
@@ -202,42 +197,37 @@ export function CompareView(): ReactElement {
   const isOwner = useIsOwner();
   const { snapshots } = viewer;
 
-  const ordered = useMemo(() => sortOldestFirst(snapshots), [snapshots]);
+  const entries = useMemo(() => sortOldestFirst(snapshots).filter(hasPhoto), [snapshots]);
   const [selection, setSelection] = useState<Selection | null>(null);
-
-  const oldest = ordered[0];
-  const newest = ordered[ordered.length - 1];
 
   // The selection is derived, never synchronised by an effect: a deleted or re-dated snapshot
   // falls back to the opening pair of whatever the cache now holds.
-  const resolve = (id: string | undefined): SnapshotDto | undefined =>
-    id === undefined ? undefined : ordered.find((snapshot) => snapshot.id === id);
+  const resolve = (id: string | undefined): PhotoSnapshot | undefined =>
+    entries.find((snapshot) => snapshot.id === id);
 
-  // It opens on the widest pair that has photos on both sides. With fewer than two photos it opens
-  // on the earliest and latest entries.
-  const withPhotos = ordered.filter((snapshot) => snapshot.photo !== null);
-  const opening = withPhotos.length >= 2 ? withPhotos : ordered;
-  const first = resolve(selection?.a) ?? opening[0];
-  const second = resolve(selection?.b) ?? opening[opening.length - 1];
+  const first = resolve(selection?.a) ?? entries[0];
+  const second = resolve(selection?.b) ?? entries[entries.length - 1];
 
-  if (oldest === undefined || newest === undefined || first === undefined || second === undefined) {
+  if (first === undefined || second === undefined) {
     return (
       <section className={styles.page}>
         <h1 className={styles.title}>Compare</h1>
-        <EmptyState title="Nothing to compare yet" frames={2}>
+        <EmptyState title="No photos to compare yet" frames={2}>
           <p>
             {isOwner
-              ? 'Comparison needs snapshots to compare. Once this journal holds two, the earliest and the latest open here side by side.'
-              : 'This journal holds no snapshots, so there is nothing to compare.'}
+              ? 'Once two entries have a photo, the oldest and the newest open here side by side.'
+              : 'No entry in this journal has a photo.'}
           </p>
         </EmptyState>
       </section>
     );
   }
 
-  const { earlier, later } = orderComparisonSides(first, second);
+  const inOrder = orderComparisonSides(first, second).earlier === first;
+  const earlier = inOrder ? first : second;
+  const later = inOrder ? second : first;
   const deltas = computeDeltas(earlier, later);
-  const singleSnapshot = ordered.length === 1;
+  const singlePhoto = entries.length === 1;
   const sameSnapshot = earlier.id === later.id;
 
   const rows = comparisonRows(earlier, later, deltas);
@@ -246,12 +236,12 @@ export function CompareView(): ReactElement {
     <section className={styles.page} style={sharedRatio(earlier, later)}>
       <h1 className={styles.title}>Compare</h1>
 
-      {singleSnapshot ? (
-        <Banner kind="info" title="Only one snapshot so far">
+      {singlePhoto ? (
+        <Banner kind="info" title="Only one photo so far">
           <p>
             {isOwner
-              ? 'It is shown on both sides. Add a second snapshot to see real change between two days.'
-              : 'It is shown on both sides. A meaningful comparison needs a second snapshot.'}
+              ? 'It is shown on both sides until a second entry has a photo.'
+              : 'It is shown on both sides.'}
           </p>
         </Banner>
       ) : null}
@@ -261,7 +251,7 @@ export function CompareView(): ReactElement {
           <ComparisonSide
             role="earlier"
             snapshot={earlier}
-            options={ordered}
+            options={entries}
             onSelect={(id) => {
               setSelection({ a: id, b: later.id });
             }}
@@ -269,7 +259,7 @@ export function CompareView(): ReactElement {
           <ComparisonSide
             role="later"
             snapshot={later}
-            options={ordered}
+            options={entries}
             onSelect={(id) => {
               setSelection({ a: earlier.id, b: id });
             }}
@@ -284,7 +274,7 @@ export function CompareView(): ReactElement {
             <p className={styles.changesRange}>{daysApartLabel(earlier.date, later.date)}</p>
           </div>
 
-          {sameSnapshot && !singleSnapshot ? (
+          {sameSnapshot && !singlePhoto ? (
             <p className={styles.note}>
               The same snapshot is selected on both sides, so every change below is zero.
             </p>

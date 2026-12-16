@@ -72,6 +72,12 @@ const FIELD_MESSAGES: Record<string, string> = {
   photo_required: 'Add a photo before saving this snapshot.',
   not_found: 'That item no longer exists.',
 
+  /* -- notifications ------------------------------------------------- */
+  endpoint_invalid: 'Ravifi cannot send notifications through the push service this browser uses.',
+  push_key_invalid: 'This browser did not provide usable notification keys. Try turning them on again.',
+  time_zone_invalid: 'This device reported a time zone Ravifi does not know.',
+  frequency_invalid: 'Choose one of the listed frequencies.',
+
   /* -- import confirmation ------------------------------------------- */
   staging_id_required: 'This import preview expired. Upload the file again.',
   conflict_policy_invalid: 'Choose whether to skip or replace conflicting dates.',
@@ -135,6 +141,8 @@ const API_MESSAGES: Record<ApiErrorCode, string> = {
   import_staging_expired: 'This import preview expired. Upload the file again.',
   payload_too_large: 'That upload is larger than the allowed size.',
   rate_limited: 'Too many attempts. Wait a little and try again.',
+  push_failed: 'The notification could not be delivered to the push service. Try again in a few minutes.',
+  push_unavailable: 'This server is not set up to send notifications.',
   internal_error: 'Something went wrong on the server. Nothing else was changed by this request.',
 };
 

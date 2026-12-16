@@ -1,0 +1,98 @@
+/*
+ * The list under the charts: one quiet line until it is opened, then a ledger of days by year.
+ */
+
+.section {
+  border-block: 1px solid var(--border-subtle);
+}
+
+.summary {
+  display: flex;
+  min-block-size: var(--touch-target);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  color: var(--text-secondary);
+  list-style: none;
+  cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  color: var(--text-primary);
+}
+
+.title {
+  font-size: var(--font-size-md);
+  font-stretch: normal;
+  font-weight: var(--font-weight-normal);
+}
+
+.chevron {
+  flex: none;
+}
+
+.section[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.year {
+  padding-block: var(--space-4) var(--space-5);
+}
+
+.yearTitle {
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-lg);
+}
+
+.days {
+  list-style: none;
+}
+
+.day {
+  display: flex;
+  min-block-size: var(--touch-target);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  border-block-end: 1px solid var(--border-subtle);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-snug);
+  text-decoration: none;
+}
+
+.day:hover {
+  background: var(--control-bg-hover);
+}
+
+.date {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.values {
+  text-align: end;
+}
+
+/* Wide screens read each year down its columns, newest first. */
+@media (min-width: 48rem) {
+  .days {
+    columns: 2;
+    column-gap: var(--space-6);
+  }
+
+  .days li {
+    break-inside: avoid;
+  }
+}
+
+@media (min-width: 72rem) {
+  .days {
+    columns: 3;
+  }
+}

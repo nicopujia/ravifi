@@ -29,6 +29,7 @@ import {
   TimelineIcon,
   cx,
 } from '../ui';
+import { usePushReport } from '../lib/push';
 import { OfflineBanner } from './OfflineBanner';
 import { RouteFallback } from './RouteFallback';
 import styles from './AppShell.module.css';
@@ -185,6 +186,9 @@ const APP_DESTINATIONS: Destination[] = [
 ];
 
 export function AppShell(): ReactElement {
+  // Every signed-in view renders in this frame, so this is what "on every app start" means.
+  usePushReport();
+
   return (
     <div className={styles.shell}>
       <SkipLink />

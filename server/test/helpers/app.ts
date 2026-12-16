@@ -1,7 +1,7 @@
 /**
  * `createTestApp` — the container of `architecture/05-server-runtime.md` § Composition built
- * against a temporary `RAVIFI_DATA_DIR`, with real migrations, a fixed clock and an in-memory mail
- * transport (`architecture/13-testing-strategy.md` § Layer 2).
+ * against a temporary `RAVIFI_DATA_DIR`, with real migrations, a fixed clock and in-memory mail and
+ * push transports (`architecture/13-testing-strategy.md` § Layer 2).
  *
  * Tests never share a database and never open a listener; every request goes through
  * `app.inject()`.
@@ -20,6 +20,7 @@ import { createLogger } from '../../src/lib/logger.js';
 import { ensureDataDirs } from '../../src/lib/paths.js';
 import { FixedClock } from './clock.js';
 import { MemoryMailer } from './mail.js';
+import { MemoryPush, generateVapid } from './push.js';
 import type { Config, Deps, Logger } from '../../src/types.js';
 
 export interface TestAppOverrides {
@@ -42,23 +43,25 @@ export interface TestApp {
   deps: Deps;
   clock: FixedClock;
   mailer: MemoryMailer;
+  push: MemoryPush;
   dataDir: string;
   cleanup(): Promise<void>;
 }
 
 export async function createTestApp(overrides: TestAppOverrides = {}): Promise<TestApp> {
   const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-test-'));
-  const config = testConfig({ ...overrides.config, dataDir });
+  const config = testConfig({ vapid: generateVapid(), ...overrides.config, dataDir });
 
   const clock = overrides.clock ?? new FixedClock(overrides.now);
   const mailer = overrides.mailer ?? new MemoryMailer();
+  const push = new MemoryPush();
   const logger = overrides.logger ?? createLogger({ ...config, logLevel: 'silent' });
 
   await ensureDataDirs(config);
   const db = openDatabase(config);
   runMigrations(db, { nowIso: clock.nowIso() });
 
-  const deps = createDeps(config, db, { clock, logger, mail: mailer });
+  const deps = createDeps(config, db, { clock, logger, mail: mailer, push });
   const app = buildApp(deps);
   if (overrides.testRoutes) app.register(overrides.testRoutes, { prefix: '/api' });
   await app.ready();
@@ -68,6 +71,7 @@ export async function createTestApp(overrides: TestAppOverrides = {}): Promise<T
     deps,
     clock,
     mailer,
+    push,
     dataDir,
     async cleanup() {
       await app.close();

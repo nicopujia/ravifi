@@ -4,8 +4,10 @@
  *
  * Four rules are load-bearing here and are asserted by `server/test/snapshots.test.ts`:
  *
- * 1. **A photo is required** for every interactive create and save; import is the sole exception
- *    and it does not come through this module (`functional/03` § Snapshot fields).
+ * 1. **A photo is required to create** a snapshot here; import is the sole exception and it does not
+ *    come through this module (`functional/03` § Snapshot fields). An edit never requires one: a
+ *    snapshot keeps the photo it has unless a new one arrives, and one without a photo can be
+ *    saved without it.
  * 2. **One snapshot per date, never merged.** A taken date is `snapshot_date_conflict` carrying
  *    the occupying snapshot, for a create and for a move alike (`functional/03` § Date behavior).
  * 3. **Blank is `null`, a tested zero is `0`.** Nothing here substitutes one for the other; the
@@ -150,9 +152,6 @@ export function createSnapshotService(deps: Deps): SnapshotService {
 
     async update(accountId, snapshotId, input, photo) {
       const existing = requireSnapshot(accountId, snapshotId);
-      // `functional/03` § Viewing, editing, and deleting: an interactive edit of a photo-less
-      // imported snapshot cannot be saved until the user adds a photo.
-      if (photo === undefined && existing.photo === null) throw new DomainError('photo_required');
       assertDateFree(accountId, input.date, snapshotId);
 
       const staged = photo === undefined ? null : await stagePhoto(photo);

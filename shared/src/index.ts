@@ -13,6 +13,9 @@
 // calendar/ — YYYY-MM-DD strings and proleptic Gregorian epoch-day arithmetic.
 export * from './calendar/index.js';
 
+// notifications/ — which calendar days a reminder is sent on, per frequency.
+export * from './notifications/index.js';
+
 // metrics/ — per-field codecs, exact decimal arithmetic and display formatters.
 export * from './metrics/index.js';
 

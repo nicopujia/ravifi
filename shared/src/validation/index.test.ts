@@ -10,6 +10,8 @@ import {
   issuesFromZodError,
   normalizeEmail,
   normalizeUsername,
+  notificationDeviceInputSchema,
+  notificationsPatchSchema,
   parseSnapshotFormValues,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
@@ -603,6 +605,69 @@ describe('importConfirmSchema', () => {
     expect(issuesOf(importConfirmSchema, { stagingId: '  ', conflictPolicy: 'skip' })).toEqual({
       stagingId: 'staging_id_required',
     });
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * notifications
+ * ------------------------------------------------------------------ */
+
+describe('notificationDeviceInputSchema', () => {
+  const valid = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/abc:123',
+    keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) },
+    timeZone: 'America/Argentina/Buenos_Aires',
+  };
+
+  it('accepts the push services browsers use', () => {
+    for (const endpoint of [
+      valid.endpoint,
+      'https://updates.push.services.mozilla.com/wpush/v2/gAAAA',
+      'https://web.push.apple.com/QGk',
+      'https://wns2-by3p.notify.windows.com/w/?token=x',
+    ]) {
+      expect(notificationDeviceInputSchema.safeParse({ ...valid, endpoint }).success, endpoint).toBe(true);
+    }
+  });
+
+  it('refuses an address that is not a push service, however it is dressed up', () => {
+    for (const endpoint of [
+      'http://fcm.googleapis.com/x',
+      'https://127.0.0.1/x',
+      'https://localhost:8410/x',
+      'https://fcm.googleapis.com:8443/x',
+      'https://fcm.googleapis.com@127.0.0.1/x',
+      'https://fcm.googleapis.com.example.test/x',
+      'https://evilgoogleapis.com/x',
+      'https://example.test/fcm.googleapis.com/x',
+      '',
+    ]) {
+      expect(issuesOf(notificationDeviceInputSchema, { ...valid, endpoint }), endpoint).toEqual({
+        endpoint: 'endpoint_invalid',
+      });
+    }
+  });
+
+  it('refuses keys of the wrong size and zones of the wrong shape', () => {
+    expect(
+      issuesOf(notificationDeviceInputSchema, {
+        ...valid,
+        keys: { p256dh: 'short', auth: 'a'.repeat(22) },
+        timeZone: 'not a zone',
+      }),
+    ).toEqual({ 'keys.p256dh': 'push_key_invalid', timeZone: 'time_zone_invalid' });
+  });
+});
+
+describe('notificationsPatchSchema', () => {
+  it('accepts the four frequencies and nothing else', () => {
+    for (const frequency of ['weekly', 'twice_monthly', 'monthly', 'quarterly']) {
+      expect(notificationsPatchSchema.safeParse({ frequency }).success).toBe(true);
+    }
+    expect(issuesOf(notificationsPatchSchema, { frequency: 'daily' })).toEqual({
+      frequency: 'frequency_invalid',
+    });
+    expect(issuesOf(notificationsPatchSchema, {})).toEqual({ frequency: 'frequency_invalid' });
   });
 });
 

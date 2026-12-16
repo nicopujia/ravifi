@@ -141,8 +141,8 @@ export function createAccountService(deps: Deps): AccountService {
         return { photoIds, uploadPaths };
       });
 
-      // Committed: snapshots, photos, sessions, tokens and stagings are gone and every session of
-      // the account is invalid. Only now are the files unlinked, so a crash between the two leaves
+      // Committed: snapshots, photos, sessions, tokens, push subscriptions and stagings are gone and
+      // every session of the account is invalid. Only now are the files unlinked, so a crash between the two leaves
       // orphans for `photo-gc` rather than rows pointing at missing bytes (`architecture/02` §
       // Deletion mechanics).
       for (const photoId of removedFiles.photoIds) {

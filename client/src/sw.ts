@@ -1,7 +1,7 @@
 /**
  * The Ravifi service worker (`architecture/06-client-architecture.md` § PWA shell).
  *
- * It does exactly three things, and deliberately nothing else:
+ * It does exactly four things, and deliberately nothing else:
  *
  * 1. **Precaches the app shell.** The build injects its manifest at `self.__WB_MANIFEST`; those
  *    files — `index.html`, the hashed JS and CSS, the icons and the web manifest — are the only
@@ -14,12 +14,13 @@
  *    (`functional/06-public-experience-and-pwa.md` § Connectivity and offline state).
  * 3. **Serves the shell to navigations when the network fails**, so an installed app opens offline
  *    and the client can say so in its own words instead of showing a browser error page.
+ * 4. **Shows push notifications**, and opens the page inside the app that a pressed one names.
  *
  * It is written against the platform rather than a caching library, so the whole policy is visible
  * in this file and the client workspace carries no dependency it does not declare.
  */
 
-export {};
+import { readPushMessage } from './lib/push-message';
 
 interface PrecacheEntry {
   url: string;
@@ -38,6 +39,8 @@ const CACHE_PREFIX = 'ravifi-precache-';
 
 /** The document every client route is served from, and the offline fallback for navigations. */
 const SHELL_URL = new URL('index.html', self.location.href).href;
+
+const NOTIFICATION_ICON = '/icons/icon-192.png';
 
 /* ------------------------------------------------------------------ *
  * Precache
@@ -164,4 +167,42 @@ self.addEventListener('fetch', (event) => {
   if (PRECACHE_URLS.includes(url.href)) {
     event.respondWith(cacheFirst(request, url.href));
   }
+});
+
+/* ------------------------------------------------------------------ *
+ * Notifications
+ * ------------------------------------------------------------------ */
+
+self.addEventListener('push', (event) => {
+  const { title, body, path, tag } = readPushMessage(event.data?.text(), self.location.origin);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      tag,
+      data: { path },
+      icon: NOTIFICATION_ICON,
+    }),
+  );
+});
+
+/** Brings an open Ravifi to `path`, or opens one there. */
+async function openApp(path: string): Promise<void> {
+  const url = new URL(path, self.location.origin);
+  const [client] = await self.clients.matchAll({ type: 'window' });
+  if (client === undefined) {
+    await self.clients.openWindow(url.href);
+    return;
+  }
+
+  await client.focus();
+  // Already there: loading the page again would throw away a half-filled form.
+  if (new URL(client.url).pathname === url.pathname) return;
+  await client.navigate(url.href);
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  // Only the `push` handler above writes this, from a path it has already checked.
+  const { path } = event.notification.data as { path: string };
+  event.waitUntil(openApp(path));
 });

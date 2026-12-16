@@ -21,6 +21,7 @@ describe('api constants', () => {
   it('exposes the query keys used by the client cache', () => {
     expect(QUERY_KEYS.session).toEqual(['session']);
     expect(QUERY_KEYS.snapshots).toEqual(['snapshots']);
+    expect(QUERY_KEYS.notifications).toEqual(['notifications']);
     expect(QUERY_KEYS.publicProfile('ravi')).toEqual(['publicProfile', 'ravi']);
   });
 
@@ -50,6 +51,8 @@ describe('api constants', () => {
       photo_unprocessable: 422,
       import_file_invalid: 422,
       rate_limited: 429,
+      push_failed: 502,
+      push_unavailable: 503,
       internal_error: 500,
     };
     expect(ERROR_STATUS).toEqual(expected);

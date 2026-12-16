@@ -1,4 +1,4 @@
-/* The timeline page: the newest entry large, then the rest as a contact sheet of small prints. */
+/* The timeline page: the newest entry large, then the rest as a contact sheet. */
 
 .page {
   display: flex;
@@ -6,36 +6,26 @@
   gap: var(--space-5);
 }
 
-.header {
-  display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-4);
-}
-
 .title {
   font-size: var(--font-size-xl);
 }
 
-.actions {
+/* Rows of prints, all of one height inside a row (SnapshotCard.module.css does the sizing). The row
+   height is the smallest a row can be: two to four portrait prints to a row on a phone, five on a desk. */
+.list {
+  --row-height: 41vw;
+  --row-growth: 1.7;
+
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* Two prints to a row on a phone. The minimum keeps a ledger readable beside its neighbor, and a
-   very narrow or zoomed screen falls back to one. */
-.list {
-  display: grid;
-  align-items: start;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
-  gap: var(--space-6) var(--space-4);
+  align-items: flex-start;
+  gap: var(--space-5) var(--space-3);
   list-style: none;
 }
 
 @media (min-width: 48rem) {
   .page {
-    gap: var(--space-6);
+    gap: var(--space-5);
   }
 
   .title {
@@ -43,13 +33,15 @@
   }
 
   .list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-7) var(--space-5);
+    --row-height: 13rem;
+    --row-growth: 1.6;
+
+    gap: var(--space-6) var(--space-4);
   }
 }
 
 @media (min-width: 72rem) {
   .list {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --row-height: 17rem;
   }
 }

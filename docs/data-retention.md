@@ -8,7 +8,8 @@ happens to your data when you delete your account.
 
 A backup runs once a day, at 03:30 server local time. It covers:
 
-- the database — accounts, snapshots, measurements, and notes; and
+- the database — accounts, snapshots, measurements, notes, and the devices you turned notifications
+  on for; and
 - the snapshot photo files.
 
 Backups exist to restore the whole service after a failure. They are not a per-user undo feature.
@@ -26,7 +27,7 @@ roughly six months after it is removed from the live service.
 
 Deleting your account removes your account, your snapshots, your notes, and your photos from the
 live service immediately. Your sessions are invalidated, your public profile and photo links stop
-working, and you cannot sign in again.
+working, notifications stop, and you cannot sign in again.
 
 Historical backup archives are not rewritten to erase you from them. Your data ages out of those
 archives on the retention cycle above and is then gone.

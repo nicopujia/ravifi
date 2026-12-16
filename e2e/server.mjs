@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 const root = resolve(import.meta.dirname, '..');
 const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-e2e-'));
@@ -11,6 +12,9 @@ const mailDir = join(dataDir, 'mail');
 await mkdir(mailDir, { recursive: true });
 
 const port = process.env.RAVIFI_E2E_PORT ?? '8411';
+
+// A fresh pair per run, so end-to-end runs never hold real keys.
+const vapid = createRequire(import.meta.url)('web-push').generateVAPIDKeys();
 
 const child = spawn(process.execPath, [join(root, 'server/dist/index.js')], {
   cwd: root,
@@ -28,6 +32,9 @@ const child = spawn(process.execPath, [join(root, 'server/dist/index.js')], {
     RAVIFI_SMTP_URL: `sink:${mailDir}`,
     RAVIFI_MAIL_FROM: 'Ravifi <ravifi@example.test>',
     RAVIFI_SUPPORT_EMAIL: 'support@example.test',
+    RAVIFI_VAPID_PUBLIC_KEY: vapid.publicKey,
+    RAVIFI_VAPID_PRIVATE_KEY: vapid.privateKey,
+    RAVIFI_VAPID_SUBJECT: 'mailto:support@example.test',
     RAVIFI_LOG_LEVEL: 'warn',
     RAVIFI_E2E_MAIL_DIR: mailDir,
   },

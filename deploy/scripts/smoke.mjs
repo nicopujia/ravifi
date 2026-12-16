@@ -492,6 +492,18 @@ async function main() {
     `got ${crossAccount.status}`,
   );
 
+  // ---------------------------------------------------------------- notifications
+  section('Notifications');
+  const notifications = await call('/api/notifications', { jar });
+  check('a new account is reminded monthly', notifications.json?.frequency === 'monthly', `${notifications.status}`);
+  check('no device is on by default', notifications.json?.devices?.length === 0);
+  const { publicKey } = notifications.json ?? {};
+  check(
+    'the push key is served, or said to be missing',
+    publicKey === null || /^[A-Za-z0-9_-]{87}$/.test(publicKey ?? ''),
+    publicKey === null ? 'not configured' : 'configured',
+  );
+
   // ---------------------------------------------------------------- teardown
   if (!keep) {
     section('Teardown');

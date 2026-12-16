@@ -77,7 +77,7 @@ test.describe('registration through the first snapshot', () => {
 
     // The empty state explains that the first snapshot begins the journal — and it must not
     // contradict the rule the very next screen enforces: `functional/03` § Snapshot fields and
-    // blank semantics requires a photo for every interactive create or save, so this first copy a
+    // blank semantics requires a photo for every new snapshot, so this first copy a
     // new owner reads cannot say the date is the only requirement.
     const emptyState = page.getByText(/The first snapshot begins the journal/i);
     await expect(emptyState).toBeVisible();

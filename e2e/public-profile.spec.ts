@@ -78,8 +78,8 @@ test.describe('public profiles', () => {
     // The read-only views a visitor DOES get are the owner's own views.
     await visitor.getByRole('link', { name: 'Compare' }).click();
     await visitor.waitForURL(/\/compare$/);
-    // Comparison is public, selectors included, even with a single snapshot to select.
-    await expect(visitor.getByText(/only one snapshot so far/i)).toBeVisible();
+    // Comparison is public, selectors included, even with a single photo to select.
+    await expect(visitor.getByText(/only one photo so far/i)).toBeVisible();
     await expect(visitor.getByLabel('Earlier snapshot')).toBeVisible();
     await expect(visitor.getByLabel('Later snapshot')).toBeVisible();
     await visitor.getByRole('link', { name: 'Charts' }).click();

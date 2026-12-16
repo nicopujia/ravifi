@@ -7,8 +7,8 @@
  * deletion confirmation. They live here, in an owner-scoped route, so a public route cannot mount
  * them.
  *
- * A photo-less imported snapshot is fully viewable and fully deletable here; only saving an
- * interactive edit of it requires adding a photo, which the form says in its own words.
+ * A photo-less imported snapshot can be viewed, edited and deleted here like any other; its photo
+ * action says "Add photo", because there is none to replace.
  */
 
 import { useState } from 'react';
@@ -38,11 +38,11 @@ function OwnerActions({ snapshot }: { snapshot: SnapshotDto }): ReactElement {
   const remove = useMutation({
     mutationFn: () => api.del(`/api/snapshots/${encodeURIComponent(snapshot.id)}`),
     onSuccess: async () => {
-      // Deletion changes every progress view, so the cache is refreshed first and the timeline is
-      // already correct when this route unmounts.
+      // Deletion changes every progress view, so the cache is refreshed first and the next view is
+      // already correct when this route unmounts. That view is the one that listed this entry.
       await invalidateProgress();
       setConfirming(false);
-      navigate('/timeline', { replace: true });
+      navigate(snapshot.photo === null ? '/charts' : '/timeline', { replace: true });
     },
   });
 
@@ -57,7 +57,7 @@ function OwnerActions({ snapshot }: { snapshot: SnapshotDto }): ReactElement {
         Change date
       </LinkButton>
       <LinkButton to={`${editPath}?focus=photo`} size="sm">
-        Replace photo
+        {snapshot.photo === null ? 'Add photo' : 'Replace photo'}
       </LinkButton>
       <Button
         variant="quiet"

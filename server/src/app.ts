@@ -3,8 +3,8 @@
  * (`architecture/05-server-runtime.md` § Composition).
  *
  * It never reads `process.env` and never reads the wall clock: everything variable arrives in
- * `deps`, which is what lets `architecture/13` § Layer 2 substitute a fixed clock and an in-memory
- * mail transport without a second app factory.
+ * `deps`, which is what lets `architecture/13` § Layer 2 substitute a fixed clock and in-memory
+ * transports without a second app factory.
  */
 
 import cookie from '@fastify/cookie';
@@ -24,6 +24,7 @@ import { applySecurityHeaders } from './lib/security-headers.js';
 import accountRoutes from './routes/account.js';
 import authRoutes from './routes/auth.js';
 import healthRoutes from './routes/health.js';
+import notificationRoutes from './routes/notifications.js';
 import photoRoutes from './routes/photos.js';
 import portabilityRoutes from './routes/portability.js';
 import publicRoutes from './routes/public.js';
@@ -114,6 +115,7 @@ export function buildApp(deps: Deps): FastifyInstance {
   app.register(snapshotRoutes, { prefix: '/api' });
   app.register(photoRoutes, { prefix: '/api' });
   app.register(portabilityRoutes, { prefix: '/api' });
+  app.register(notificationRoutes, { prefix: '/api' });
   app.register(publicRoutes, { prefix: '/api' });
 
   // Registered last: it owns every path the API did not claim.
