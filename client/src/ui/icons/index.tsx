@@ -119,6 +119,23 @@ export function ChevronLeftIcon(props: IconProps): ReactElement {
   );
 }
 
+export function InfoIcon(props: IconProps): ReactElement {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v5M12 7.75v.25" />
+    </Icon>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps): ReactElement {
+  return (
+    <Icon {...props}>
+      <path d="m6 9 6 6 6-6" />
+    </Icon>
+  );
+}
+
 export function ChevronRightIcon(props: IconProps): ReactElement {
   return (
     <Icon {...props}>

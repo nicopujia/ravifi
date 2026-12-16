@@ -4,7 +4,7 @@
 .file {
   inline-size: 100%;
   min-block-size: var(--touch-target);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--control-bg);
@@ -20,9 +20,11 @@
 }
 
 .subheading {
-  margin-block-start: var(--space-2);
-  font-size: var(--font-size-md);
-  color: var(--text-secondary);
+  font-size: var(--font-size-lg);
+}
+
+.subheading:not(:first-child) {
+  margin-block-start: var(--space-4);
 }
 
 .changes {
@@ -36,10 +38,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
 }
 
 .changeField {
@@ -74,15 +74,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--surface-sunken);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
 }
 
 .invalidRowNumber {
-  font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
 }
 
@@ -121,7 +117,7 @@
 }
 
 .policySelected {
-  border-color: var(--border-strong);
+  border-color: var(--accent);
   background: var(--accent-quiet);
 }
 
@@ -144,13 +140,8 @@
 }
 
 .policyState {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--surface-sunken);
   color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  text-transform: none;
+  font-size: var(--font-size-sm);
 }
 
 .policyBody {

@@ -1,54 +1,60 @@
 /*
- * The snapshot form. Mobile-first: one column of full-width controls with generous vertical
- * rhythm, and at --bp-md the same content in the same order, centred on one comfortable measure.
- * Wider viewports add space; they never add or remove anything (functional/08 § Mobile-friendly
- * behavior).
+ * The snapshot form. On a phone it is one column: the photo, the date, then the measurements as a
+ * short list with the name on the left and the number on the right, so all six fit on one screen.
+ * At --bp-md the photo stays in view on the left while the numbers are typed on the right.
  */
 
 .form {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  inline-size: 100%;
-  max-inline-size: var(--measure);
-  margin-inline: auto;
+}
+
+.photo {
+  min-inline-size: 0;
 }
 
 .fields {
   display: flex;
+  min-inline-size: 0;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
+.group > div {
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
 .legend {
   padding: 0;
   font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   color: var(--text-primary);
 }
 
 .note {
-  font-size: var(--font-size-sm);
+  padding-block: var(--space-1) var(--space-2);
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
-  padding-block-start: var(--space-2);
-  border-block-start: 1px solid var(--border-subtle);
 }
 
 /* The save action is the widest thumb target on a phone and sits first in the source, so it is
@@ -59,7 +65,38 @@
 
 /* --bp-md, written out because a media query cannot read a custom property. */
 @media (min-width: 48rem) {
+  .form {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-5) var(--space-6);
+  }
+
+  /* Messages about the whole form span both columns. */
+  .form > * {
+    grid-column: 1 / -1;
+  }
+
+  .form > .photo {
+    position: sticky;
+    inset-block-start: 5rem;
+    grid-column: 1;
+    grid-row: span 2;
+  }
+
+  .form > .fields,
+  .form > .actions {
+    grid-column: 2;
+  }
+
   .actions > :first-child {
     flex: 0 0 auto;
+  }
+}
+
+@media (min-width: 72rem) {
+  .form {
+    gap: var(--space-5) var(--space-7);
+    grid-template-columns: 30rem minmax(0, 32rem);
   }
 }

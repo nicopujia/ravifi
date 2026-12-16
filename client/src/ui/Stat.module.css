@@ -1,18 +1,14 @@
 /*
- * The one place a filled measurement is rendered. Measurements sit below the photo, the project
- * day and the date in the hierarchy, so they are quiet: normal weight labels, plain numerals, no
- * badge, no tile, no colour (functional/08 § Information hierarchy).
+ * The one place a filled measurement is rendered. The number is what a person came to read, so it
+ * is the large thing and its name sits beneath it. The label still comes first in the document, so
+ * a screen reader hears "Weight, 79.2 kg".
  */
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--touch-target) * 3), 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: var(--space-5) var(--space-4);
   margin: 0;
-}
-
-.dense {
-  gap: var(--space-3);
 }
 
 .stat {
@@ -24,27 +20,50 @@
 }
 
 .label {
+  order: 1;
   margin: 0;
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-tight);
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .value {
   margin: 0;
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
-}
-
-.dense .value {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-xl);
+  font-stretch: var(--font-stretch-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
 }
 
 .hint {
+  order: 2;
   margin: 0;
+  color: var(--text-secondary);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-normal);
-  color: var(--text-secondary);
+}
+
+/* Dense: a small ledger, name on the left and number on the right. */
+.dense {
+  display: block;
+}
+
+.dense .stat {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: 0.1875rem;
+}
+
+.dense .label {
+  order: 0;
+}
+
+.dense .value {
+  flex: none;
+  font-size: var(--font-size-md);
+  font-variant-numeric: tabular-nums;
 }

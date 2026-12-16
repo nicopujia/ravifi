@@ -73,7 +73,7 @@ export default function CreateAccountRoute(): ReactElement {
           autoComplete="username"
           inputMode="text"
           required
-          hint="2 to 30 characters: letters, digits, hyphens and underscores, starting with a letter or digit. It is your public display name and the address of your profile page if you ever make it public."
+          hint="2 to 30 characters: letters, digits, hyphens, and underscores, starting with a letter or digit. It becomes the address of your profile page if you ever make it public."
           value={form.values.username}
           error={form.errors.username}
           onChange={(next) => form.setValue('username', next)}
@@ -85,7 +85,7 @@ export default function CreateAccountRoute(): ReactElement {
           inputMode="email"
           autoComplete="email"
           required
-          hint="Used for verification, password recovery and account-security messages only. Reminders are notifications, not email."
+          hint="Only for verification, password recovery, and security messages."
           value={form.values.email}
           error={form.errors.email}
           onChange={(next) => form.setValue('email', next)}
@@ -96,7 +96,7 @@ export default function CreateAccountRoute(): ReactElement {
           type="password"
           autoComplete="new-password"
           required
-          hint="At least 10 characters. There is no composition rule; length is what matters."
+          hint="At least 10 characters. Length is all that matters."
           value={form.values.password}
           error={form.errors.password}
           onChange={(next) => form.setValue('password', next)}

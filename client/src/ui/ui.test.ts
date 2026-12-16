@@ -389,8 +389,8 @@ describe('rendered accessibility contract', () => {
   it('lets Button.module.css own the link button colors', () => {
     // A primary LinkButton carries `.button .primary .link` in that order, and
     // LinkButton.module.css is emitted after Button.module.css. Both are single-class selectors,
-    // so a `color` here silently beats `--accent-fg` and paints --text-primary onto the accent
-    // fill: 1.69:1 in light, 1.44:1 in dark, against the 4.5:1 that
+    // so a `color` here silently beats `--action-fg` and paints --text-primary onto the ink
+    // fill, which is the same ink: 1:1, against the 4.5:1 that
     // `functional/08-visual-design-and-theming.md` § Legibility and accessibility requires — on
     // the most prominent action in the product. The rendered cascade cannot be measured without a
     // browser, so the rule is pinned at its source instead.
@@ -399,7 +399,7 @@ describe('rendered accessibility contract', () => {
     expect(declarations).not.toMatch(/(^|[;{\s])color\s*:/);
 
     const buttonCss = readFileSync(fileURLToPath(new URL('./Button.module.css', import.meta.url)), 'utf8');
-    expect(buttonCss).toMatch(/\.primary\s*\{[^}]*color:\s*var\(--accent-fg\)/);
+    expect(buttonCss).toMatch(/\.primary\s*\{[^}]*color:\s*var\(--action-fg\)/);
     expect(buttonCss).toMatch(/\.danger\s*\{[^}]*color:\s*var\(--danger-fg\)/);
   });
 

@@ -1,0 +1,28 @@
+/* A ruler the length of the project with one mark per entry. */
+.rule {
+  position: relative;
+  block-size: 0.875rem;
+  border-block-end: 1px solid var(--border-strong);
+}
+
+.mark {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: min(var(--at), calc(100% - 2px));
+  inline-size: 2px;
+  block-size: 0.5rem;
+  background: var(--text-primary);
+}
+
+.last {
+  block-size: 100%;
+  background: var(--accent);
+}
+
+.span {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--from) calc(100% - var(--to));
+  block-size: 3px;
+  background: var(--accent);
+}

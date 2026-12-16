@@ -1,18 +1,24 @@
 /*
- * A timeline card. Every value here is a token or a calc() over tokens: the sheet carries no
- * colour, size, radius or spacing of its own (architecture/11-visual-system.md § Token layer).
+ * One entry on the sheet: a print and what was measured that day. There is no card around it. The
+ * newest entry takes the full width; every older one is a small print with a ledger beneath.
  */
 
-.body {
+.entry {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .media {
   min-inline-size: 0;
+}
+
+/* Small prints share one frame so the rows line up. A photo of another shape is shown whole inside
+   it, never cropped (functional/08 § Legibility and accessibility). */
+.entry:not(.latest) .media .photo {
+  aspect-ratio: 3 / 4;
 }
 
 .text {
@@ -22,58 +28,127 @@
   gap: var(--space-2);
 }
 
-/* "Latest" in words: the newest card is identifiable with the accent edge unseen. */
-.flag {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 .day {
   font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
 }
 
-.bodyLatest .day {
-  font-size: var(--font-size-xl);
-}
-
-/* The whole card is the hit area of the one link it contains. The inset matches Card's own
-   padding token, so the overlay covers the card exactly and no further. */
+/* The whole entry is the hit area of the one link it contains. */
 .link {
   color: var(--text-primary);
   text-decoration: none;
 }
 
 .link::after {
-  content: '';
   position: absolute;
-  inset: calc(var(--space-4) * -1);
-  border-radius: var(--radius-lg);
+  inset: 0;
+  content: '';
 }
 
-.link:hover {
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.entry:hover .link {
   text-decoration: underline;
-  text-decoration-color: currentcolor;
+  text-decoration-thickness: 2px;
 }
 
 .date {
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-tight);
+  line-height: var(--line-height-snug);
 }
 
-.metrics {
-  margin-block-start: var(--space-2);
+/* -- the newest entry ---------------------------------------------------------------------- */
+
+.latest {
+  grid-column: 1 / -1;
+  gap: var(--space-4);
 }
 
-/* --bp-md: the photo moves beside the text. Same content, more horizontal room. */
+/* On a phone the newest photograph runs edge to edge. */
+.latest .media {
+  margin-inline: calc(var(--gutter) * -1);
+}
+
+.latest .media .photo {
+  border-radius: 0;
+}
+
+.latest .text {
+  gap: var(--space-5);
+}
+
+/* "Latest" in words: the newest entry is identifiable without relying on its size. */
+.flag {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.latest .day {
+  font-size: var(--font-size-2xl);
+}
+
+.latest .date {
+  font-size: var(--font-size-md);
+}
+
+/* --bp-md: the newest photograph sits beside its numbers. */
 @media (min-width: 48rem) {
-  .body {
+  .latest {
     display: grid;
-    grid-template-columns: calc(var(--space-8) * 4) minmax(0, 1fr);
-    align-items: start;
-    gap: var(--space-5);
+    align-items: end;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-6);
+    padding-block-end: var(--space-4);
+  }
+
+  .latest .media {
+    margin-inline: 0;
+  }
+
+  .latest .media .photo {
+    border-radius: var(--radius-sm);
+  }
+
+  .latest .text {
+    gap: var(--space-6);
+  }
+
+  .latest .day {
+    font-size: var(--font-size-3xl);
+  }
+}
+
+@media (min-width: 72rem) {
+  .latest {
+    grid-template-columns: 27rem minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+
+  .latest .day {
+    font-size: var(--font-size-4xl);
+  }
+
+  .latest dl {
+    max-inline-size: 34rem;
+    gap: var(--space-6) var(--space-5);
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .latest dd {
+    font-size: var(--font-size-3xl);
   }
 }

@@ -3,7 +3,7 @@
 
 .slot {
   inline-size: 100%;
-  max-inline-size: var(--bp-lg);
+  max-inline-size: calc(var(--bp-lg) + var(--gutter) * 2);
   margin-inline: auto;
-  padding: var(--space-3) var(--space-4) 0;
+  padding: var(--space-3) var(--gutter) 0;
 }

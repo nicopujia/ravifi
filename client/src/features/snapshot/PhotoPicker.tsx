@@ -15,7 +15,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { PhotoDto } from '@ravifi/shared';
-import { Button, CameraIcon, ImageIcon, MissingPhoto, Photo, Spinner, WarningIcon } from '../../ui';
+import { Button, CameraIcon, ImageIcon, Photo, Spinner, WarningIcon } from '../../ui';
 import {
   PHOTO_INPUT_ACCEPT,
   PhotoProcessingError,
@@ -92,6 +92,8 @@ export function PhotoPicker({
   const hasError = error !== undefined && error.length > 0;
   const describedBy = hasError ? `${statusId} ${errorId}` : statusId;
 
+  const hasPhoto = selected !== null || existing !== null;
+
   const status = selected
     ? 'New photo ready. It replaces what is stored when you save.'
     : existing !== null
@@ -109,9 +111,12 @@ export function PhotoPicker({
         Photo<span className={styles.requirement}> (required)</span>
       </legend>
 
-      <div className={styles.preview}>
+      {/* With no photo yet there is no empty print to scroll past: one short dashed box holds the
+          requirement and the two ways to satisfy it. */}
+      <div className={hasPhoto ? styles.filled : styles.blank}>
         {selected ? (
           <Photo
+            className={styles.photo}
             src={selected.previewUrl}
             width={selected.width}
             height={selected.height}
@@ -120,63 +125,58 @@ export function PhotoPicker({
           />
         ) : existing !== null ? (
           <Photo
+            className={styles.photo}
             src={existing.url}
             width={existing.width}
             height={existing.height}
             alt={`The photo stored for ${dateLabel}`}
             loading="eager"
           />
-        ) : (
-          <MissingPhoto label="No photo chosen yet" />
-        )}
-      </div>
-
-      <p className={styles.status} id={statusId}>
-        {busy ? (
-          <>
-            <Spinner label="Processing the photo" />
-            <span>Processing the photo…</span>
-          </>
-        ) : (
-          <span>{status}</span>
-        )}
-      </p>
-
-      {selected ? <p className={styles.source}>Chosen file: {selected.sourceName}</p> : null}
-
-      {hasError ? (
-        <p className={styles.error} id={errorId} role="alert">
-          <WarningIcon size={16} className={styles.errorIcon} />
-          <span>{error}</span>
-        </p>
-      ) : null}
-
-      <div className={styles.actions}>
-        <Button
-          variant="quiet"
-          disabled={disabled || busy}
-          onClick={() => cameraInputRef.current?.click()}
-        >
-          <span className={styles.actionLabel}>
-            <CameraIcon size={18} />
-            <span>Take photo</span>
-          </span>
-        </Button>
-        <Button
-          variant="quiet"
-          disabled={disabled || busy}
-          onClick={() => libraryInputRef.current?.click()}
-        >
-          <span className={styles.actionLabel}>
-            <ImageIcon size={18} />
-            <span>Choose from library</span>
-          </span>
-        </Button>
-        {selected && existing !== null ? (
-          <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
-            Keep the stored photo
-          </Button>
         ) : null}
+
+        <p className={styles.status} id={statusId}>
+          {busy ? (
+            <>
+              <Spinner label="Processing the photo" />
+              <span>Processing the photo…</span>
+            </>
+          ) : (
+            <span>{status}</span>
+          )}
+        </p>
+
+        {selected ? <p className={styles.source}>Chosen file: {selected.sourceName}</p> : null}
+
+        {hasError ? (
+          <p className={styles.error} id={errorId} role="alert">
+            <WarningIcon size={16} className={styles.errorIcon} />
+            <span>{error}</span>
+          </p>
+        ) : null}
+
+        <div className={styles.actions}>
+          <Button
+            variant="quiet"
+            disabled={disabled || busy}
+            onClick={() => cameraInputRef.current?.click()}
+          >
+            <CameraIcon size={18} />
+            Take photo
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={disabled || busy}
+            onClick={() => libraryInputRef.current?.click()}
+          >
+            <ImageIcon size={18} />
+            Choose from library
+          </Button>
+          {selected && existing !== null ? (
+            <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
+              Keep the stored photo
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {/* Real file inputs, driven by the two buttons above so each intention gets its own control

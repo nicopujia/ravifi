@@ -1,21 +1,10 @@
-/* The top of every snapshot view: one measure, title, context line, and the owner actions that
-   move beside the title once there is room for them. */
+/* The top of a snapshot form: a title and one line of context. */
 
 .header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  inline-size: 100%;
-  max-inline-size: var(--measure);
-  margin-inline: auto;
-  margin-block-end: var(--space-5);
-}
-
-.text {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-1);
-  min-inline-size: 0;
+  margin-block-end: var(--space-5);
 }
 
 .title {
@@ -23,27 +12,6 @@
 }
 
 .lead {
+  max-inline-size: var(--measure);
   color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* --bp-md. A media query cannot read a custom property, so the token's value is written out
-   here and nowhere else in this sheet. */
-@media (min-width: 48rem) {
-  .header {
-    flex-direction: row;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-4);
-  }
-
-  .actions {
-    justify-content: flex-end;
-  }
 }

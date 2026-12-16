@@ -27,14 +27,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-strong);
 }
 
 .deletionTitle {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-lg);
+}
+
+.deletionTitle:not(:first-child) {
+  margin-block-start: var(--space-2);
 }
 
 .deletionList {

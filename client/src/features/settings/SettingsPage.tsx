@@ -17,21 +17,30 @@ export interface SettingsPageProps {
   title: string;
   /** One or two sentences under the heading saying what this view decides. */
   lead?: ReactNode;
+  /** The index itself, which has no way back because it is where the way back leads. */
+  isIndex?: boolean;
   children: ReactNode;
 }
 
-export function SettingsPage({ title, lead, children }: SettingsPageProps): ReactElement {
+export function SettingsPage({
+  title,
+  lead,
+  isIndex = false,
+  children,
+}: SettingsPageProps): ReactElement {
   useDocumentTitle(title);
 
   return (
     <div className={styles.page}>
-      <p className={styles.back}>
-        <Link className={styles.backLink} to="/settings">
-          <ChevronLeftIcon size={16} />
-          <span>All settings</span>
-        </Link>
-      </p>
       <header className={styles.header}>
+        {isIndex ? null : (
+          <p>
+            <Link className={styles.backLink} to="/settings">
+              <ChevronLeftIcon size={16} />
+              <span>All settings</span>
+            </Link>
+          </p>
+        )}
         <h1>{title}</h1>
         {lead === undefined ? null : <div className={styles.lead}>{lead}</div>}
       </header>
@@ -56,11 +65,13 @@ export function SettingsSection({
 }: SettingsSectionProps): ReactElement {
   return (
     <section className={styles.section} aria-labelledby={id}>
-      <h2 className={styles.sectionTitle} id={id}>
-        {title}
-      </h2>
-      {description === undefined ? null : <div className={styles.lead}>{description}</div>}
-      {children}
+      <div className={styles.about}>
+        <h2 className={styles.sectionTitle} id={id}>
+          {title}
+        </h2>
+        {description === undefined ? null : <div className={styles.lead}>{description}</div>}
+      </div>
+      <div className={styles.controls}>{children}</div>
     </section>
   );
 }

@@ -27,7 +27,7 @@ export function AuthPage({ title, intro, error, children, footer }: AuthPageProp
   return (
     <div className={styles.page}>
       <div className={styles.heading}>
-        <h1>{title}</h1>
+        <h1 className={styles.title}>{title}</h1>
         {intro === undefined ? null : <p className={styles.intro}>{intro}</p>}
       </div>
 

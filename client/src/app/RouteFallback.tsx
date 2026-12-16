@@ -7,7 +7,7 @@
  */
 
 import type { ReactElement } from 'react';
-import { Spinner } from '../ui';
+import { Spinner, cx } from '../ui';
 import styles from './StatusPanel.module.css';
 
 export interface RouteFallbackProps {
@@ -17,7 +17,7 @@ export interface RouteFallbackProps {
 
 export function RouteFallback({ label = 'Loading' }: RouteFallbackProps): ReactElement {
   return (
-    <div className={styles.panel} role="status" aria-live="polite">
+    <div className={cx(styles.panel, styles.waiting)} role="status" aria-live="polite">
       <Spinner />
       <p className={styles.detail}>{label}…</p>
     </div>

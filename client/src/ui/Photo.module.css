@@ -9,7 +9,7 @@
   inline-size: 100%;
   aspect-ratio: var(--photo-ratio, 3 / 4);
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }
 
@@ -26,6 +26,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
+  background: none;
   border: 1px dashed var(--border-strong);
   color: var(--text-secondary);
   text-align: center;

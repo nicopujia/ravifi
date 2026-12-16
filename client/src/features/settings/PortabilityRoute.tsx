@@ -358,6 +358,7 @@ export default function PortabilityRoute(): ReactElement {
         >
           <h3 className={styles.subheading}>The project this file describes</h3>
           <StatList
+            dense
             items={[
               { label: 'Project name', value: preview.source.projectName },
               { label: 'Start date', value: formatCalendarDate(preview.source.startDate) },

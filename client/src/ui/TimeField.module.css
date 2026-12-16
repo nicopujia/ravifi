@@ -4,3 +4,8 @@
   max-inline-size: 9ch;
   font-variant-numeric: tabular-nums;
 }
+
+/* In a row the box lines up with the number boxes above it, which keep room for their unit. */
+.inRow {
+  max-inline-size: calc(100% - var(--unit-width));
+}

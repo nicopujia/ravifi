@@ -1,4 +1,5 @@
-/* The timeline page: a heading, one action, and a single column of cards. */
+/* The timeline page: the project's name and range, the newest entry large, then the rest as a
+   contact sheet of small prints. */
 
 .page {
   display: flex;
@@ -7,28 +8,31 @@
 }
 
 .header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.identity {
-  display: flex;
-  min-inline-size: 0;
-  flex-direction: column;
-  gap: var(--space-1);
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
 }
 
 .title {
   font-size: var(--font-size-xl);
+  overflow-wrap: anywhere;
+}
+
+.range {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  grid-column: 1 / -1;
 }
 
 .meta {
+  display: flex;
+  justify-content: space-between;
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-tight);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-snug);
 }
 
 .actions {
@@ -37,19 +41,33 @@
   gap: var(--space-2);
 }
 
+/* Two prints to a row on a phone. The minimum keeps a ledger readable beside its neighbor, and a
+   very narrow or zoomed screen falls back to one. */
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-6) var(--space-4);
   list-style: none;
 }
 
 @media (min-width: 48rem) {
+  .page {
+    gap: var(--space-6);
+  }
+
   .title {
     font-size: var(--font-size-2xl);
   }
 
   .list {
-    gap: var(--space-5);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-7) var(--space-5);
+  }
+}
+
+@media (min-width: 72rem) {
+  .list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -8,16 +8,24 @@
  * aggregation, and this file contains no metric arithmetic: the x domain, the axis label, the
  * reversal of the run scale and every value string arrive on the definition.
  *
- * The caption of each chart is derived from the definition too — its unit, its series and its
- * `invertY` — so a chart cannot describe itself as something the data is not.
+ * Above each chart stands the number a person came for: the most recent value of every line, with
+ * the day it was measured. With two lines, the same row is the legend. The caption of each chart is
+ * derived from the definition too, so a chart cannot describe itself as something the data is not.
  */
 
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { buildChartSeries, type ChartDefinition } from '@ravifi/shared';
-import { LineChart } from '../../charts';
+import { LineChart, SeriesKey } from '../../charts';
 import { useViewer } from '../../lib/viewer';
-import { CHART_EMPTY_MESSAGE, X_LABEL, chartCaption, toChartSeries } from './chartModel';
+import {
+  CHART_EMPTY_MESSAGE,
+  X_LABEL,
+  X_START_LABEL,
+  chartCaption,
+  chartUnitLine,
+  toChartSeries,
+} from './chartModel';
 import styles from './ChartsView.module.css';
 
 function ChartPanel({ definition }: { definition: ChartDefinition }): ReactElement {
@@ -25,16 +33,44 @@ function ChartPanel({ definition }: { definition: ChartDefinition }): ReactEleme
   const caption = chartCaption(definition);
   const series = definition.series.map(toChartSeries);
 
+  const isPair = series.length > 1;
+
   return (
     <section className={styles.panel} aria-labelledby={headingId}>
-      <h2 className={styles.panelTitle} id={headingId}>
-        {definition.title}
-      </h2>
-      <p className={styles.panelCaption}>{caption}</p>
+      <div className={styles.panelHead}>
+        <div>
+          <h2 className={styles.panelTitle} id={headingId}>
+            {definition.title}
+          </h2>
+          <p className={styles.panelUnit}>{chartUnitLine(definition)}</p>
+        </div>
+        <ul className={styles.latest}>
+          {series.map((entry, index) => {
+            const last = entry.points[entry.points.length - 1];
+            if (last === undefined) return null;
+            return (
+              <li className={styles.latestItem} key={entry.id}>
+                <p className={styles.latestValue}>{last.valueLabel}</p>
+                <p className={styles.latestDay}>
+                  {isPair ? (
+                    <>
+                      <SeriesKey index={index} marker={entry.marker} dash={entry.dash} />
+                      {entry.label}
+                    </>
+                  ) : (
+                    `on Day ${String(last.x)}`
+                  )}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       <LineChart
         series={series}
         xDomain={definition.xDomain}
         xLabel={X_LABEL}
+        xStartLabel={X_START_LABEL}
         yLabel={definition.yLabel}
         yFormat={definition.valueFormat}
         invertY={definition.invertY}
@@ -56,8 +92,7 @@ export function ChartsView(): ReactElement {
       <header className={styles.header}>
         <h1 className={styles.title}>Charts</h1>
         <p className={styles.subtitle}>
-          Every measurement of {project.name} against project day, from Day 1 to Day{' '}
-          {project.durationDays}. Only days with a value produce a point.
+          Day 1 to Day {project.durationDays} of {project.name}. Only days with a value have a point.
         </p>
       </header>
 

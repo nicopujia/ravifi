@@ -1,12 +1,12 @@
 /*
- * The charts page: a stack of equal panels, one per metric, in the order the shared definitions
- * arrive. Token references only.
+ * The charts page: one panel per metric, in the order the shared definitions arrive. Each opens
+ * with its most recent number, large, and the line explains how it got there.
  */
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
 
 .header {
@@ -23,39 +23,83 @@
   max-inline-size: var(--measure);
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  line-height: var(--line-height-snug);
 }
 
 .charts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+  display: grid;
+  gap: var(--space-7) var(--space-7);
 }
 
 .panel {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
   min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .panelTitle {
   font-size: var(--font-size-lg);
 }
 
-.panelCaption {
-  max-inline-size: var(--measure);
+.panelUnit {
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
+  line-height: var(--line-height-snug);
+}
+
+.latest {
+  display: flex;
+  flex: none;
+  gap: var(--space-4);
+  list-style: none;
+}
+
+.latestItem {
+  text-align: end;
+}
+
+.latestValue {
+  font-size: var(--font-size-xl);
+  font-stretch: var(--font-stretch-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.latestDay {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 @media (min-width: 48rem) {
   .title {
     font-size: var(--font-size-2xl);
   }
+}
 
+/* --bp-lg: the first chart takes the full width, the other four pair up under it. */
+@media (min-width: 72rem) {
   .charts {
-    gap: var(--space-7);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .latestValue {
+    font-size: var(--font-size-2xl);
   }
 }

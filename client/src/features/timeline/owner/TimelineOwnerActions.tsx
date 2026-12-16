@@ -7,18 +7,22 @@
  *
  * There is exactly one control: starting a snapshot. It is easy to find and it is not a
  * promotional call to action (`functional/08-visual-design-and-theming.md` § Information
- * hierarchy).
+ * hierarchy). The navigation already carries the filled version of the same action, so this one is
+ * an outline, and it steps aside where the top bar shows those same words right above it.
  */
 
 import type { ReactElement } from 'react';
 import { LinkButton } from '../../../ui';
+import styles from './TimelineOwnerActions.module.css';
 
 /** The header control of `/timeline`. */
 export function TimelineOwnerActions(): ReactElement {
   return (
-    <LinkButton to="/snapshots/new" variant="primary">
-      New snapshot
-    </LinkButton>
+    <span className={styles.phoneOnly}>
+      <LinkButton to="/snapshots/new" size="sm">
+        New snapshot
+      </LinkButton>
+    </span>
   );
 }
 

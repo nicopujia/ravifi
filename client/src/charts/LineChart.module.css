@@ -14,17 +14,20 @@
   /* Read back by the component to size the axis gutters to the real text. */
   font-size: var(--font-size-xs);
   font-family: var(--font-sans);
-  /* Nothing in a chart is text the reader should be dragging over. */
+  font-variant-numeric: tabular-nums;
+  /* Nothing in a chart is text the reader should be dragging over, and a vertical swipe that
+     starts on a chart still scrolls the page. */
   user-select: none;
+  touch-action: pan-y;
 }
 
 /* The restrained no-data state: a sentence, not an empty pair of axes. */
 .empty {
   margin: 0;
-  padding: var(--space-5) var(--space-2);
+  padding-block: var(--space-4);
+  border-block: 1px solid var(--chart-grid);
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
-  text-wrap: pretty;
 }
 
 .grid line {
@@ -36,25 +39,12 @@
 }
 
 .axisText {
-  fill: var(--chart-axis);
-}
-
-.axisTitle {
   fill: var(--text-secondary);
-  font-weight: var(--font-weight-medium);
 }
 
-/* Points share one high-contrast dot colour across every series: what tells the
-   two pistol lines apart is marker SHAPE, dash STYLE and the inline label, so a
-   reader who sees no colour at all still reads the chart correctly. */
-.point {
-  color: var(--chart-point);
-}
-
-/* The two chart tones. Every stroke and fill below is `currentColor`, so a
-   series is recoloured by swapping this one property. Colour is never the only
-   difference between two series: marker shape, dash style and the inline label
-   carry the same information. */
+/* Every stroke and fill below is `currentColor`, so a series is recolored by swapping this one
+   property. Color is never the only difference between two series: marker shape, dash style and
+   the inline label carry the same information. */
 .toneA {
   color: var(--chart-line-1);
 }
@@ -69,27 +59,31 @@
 }
 
 .seriesLabel {
-  fill: currentcolor;
-  font-weight: var(--font-weight-semibold);
+  fill: var(--text-primary);
+  font-weight: var(--font-weight-medium);
 }
 
-.hitArea {
-  fill: none;
-  stroke: none;
-  /* A finger-sized target on a phone without a finger-sized dot on the chart. */
-  pointer-events: all;
+.point {
+  pointer-events: none;
+}
+
+/* The halo and the tooltip are the focus indicator of a point. */
+.point:focus-visible {
+  outline: none;
 }
 
 .marker {
   fill: currentcolor;
-  /* A halo of page colour keeps overlapping points from merging into a blob. */
   stroke: var(--surface-page);
 }
 
 .halo {
   fill: none;
   stroke: currentcolor;
-  pointer-events: none;
+}
+
+.key {
+  flex: none;
 }
 
 .tooltip {
@@ -97,12 +91,16 @@
 }
 
 .tooltipBox {
-  fill: var(--surface-raised);
-  stroke: var(--border-strong);
-  rx: var(--radius-sm);
-  ry: var(--radius-sm);
+  fill: var(--action);
+  rx: var(--radius-md);
+  ry: var(--radius-md);
 }
 
 .tooltipText {
-  fill: var(--text-primary);
+  fill: var(--action-fg);
+}
+
+.tooltipValue {
+  fill: var(--action-fg);
+  font-weight: var(--font-weight-semibold);
 }

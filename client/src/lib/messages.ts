@@ -82,7 +82,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   endpoint_invalid: 'This browser sent an unusable notification address. Try enabling reminders again.',
   endpoint_too_long: 'This browser sent a notification address that is too long to store.',
   push_key_invalid: 'This browser sent unusable notification keys. Try enabling reminders again.',
-  time_zone_invalid: 'This installation reported a time zone Ravifi does not recognise.',
+  time_zone_invalid: 'This installation reported a time zone Ravifi does not recognize.',
   enabled_invalid: 'The reminder setting must be on or off.',
 
   /* -- import confirmation ------------------------------------------- */

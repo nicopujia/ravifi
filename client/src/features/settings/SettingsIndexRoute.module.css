@@ -1,10 +1,9 @@
-/* The index: five rows that behave like one list on a phone and gain breathing room above the
-   medium breakpoint. Only spacing changes with width; the content is identical. */
+/* The index: five rows divided by hairlines, reading as one list. */
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  border-block-start: 1px solid var(--border-subtle);
   list-style: none;
 }
 
@@ -13,13 +12,14 @@
   gap: var(--space-3);
   align-items: center;
   min-block-size: var(--touch-target);
-  padding: var(--space-4);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface-raised);
-  box-shadow: var(--elevation-raised);
+  margin-inline: calc(var(--gutter) * -1);
+  padding: var(--space-4) var(--gutter);
   color: var(--text-primary);
   text-decoration: none;
+}
+
+.list > li {
+  border-block-end: 1px solid var(--border-subtle);
 }
 
 .item:hover {
@@ -30,34 +30,40 @@
   background: var(--control-bg-active);
 }
 
+.item:focus-visible {
+  outline-offset: -2px;
+}
+
 .itemText {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
   flex: 1 1 auto;
+  min-inline-size: 0;
 }
 
 .itemTitle {
   font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
   font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
 }
 
 .itemDescription {
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .itemChevron {
-  flex: 0 0 auto;
+  flex: none;
   color: var(--text-secondary);
 }
 
 @media (min-width: 48rem) {
-  .list {
-    gap: var(--space-3);
-  }
-
-  .item {
-    padding: var(--space-5);
+  .itemText {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-6);
   }
 }

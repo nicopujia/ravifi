@@ -1,17 +1,12 @@
-/* One measured column on every viewport; wider screens add margin, never a second column of
-   different content (functional/08 § Mobile-friendly behavior). */
+/* One column on a phone. From --bp-md each section reads across: what it is on the left, the
+   control it explains on the right. The order in the document is the same at every width. */
 
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   inline-size: 100%;
-  max-inline-size: var(--measure);
-  margin-inline: auto;
-}
-
-.back {
-  font-size: var(--font-size-sm);
+  max-inline-size: 60rem;
 }
 
 .backLink {
@@ -20,6 +15,13 @@
   align-items: center;
   min-block-size: var(--touch-target);
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
 }
 
 .header {
@@ -30,9 +32,14 @@
 
 .lead {
   display: flex;
+  max-inline-size: var(--measure);
   flex-direction: column;
   gap: var(--space-2);
   color: var(--text-secondary);
+}
+
+.lead strong {
+  color: var(--text-primary);
 }
 
 .section {
@@ -43,8 +50,28 @@
   border-block-start: 1px solid var(--border-subtle);
 }
 
+.about,
+.controls {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.controls {
+  gap: var(--space-4);
+}
+
+.controls:empty {
+  display: none;
+}
+
 .sectionTitle {
   font-size: var(--font-size-lg);
+}
+
+.about .lead {
+  font-size: var(--font-size-sm);
 }
 
 /* Prose lists inside a lead or a section description; base.css zeroes list padding globally. */
@@ -53,5 +80,15 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding-inline-start: var(--space-5);
+  padding-inline-start: var(--space-4);
+}
+
+@media (min-width: 48rem) {
+  .section {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: var(--space-6);
+    padding-block-start: var(--space-6);
+  }
 }

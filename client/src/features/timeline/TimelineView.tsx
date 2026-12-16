@@ -15,8 +15,8 @@
 
 import { useMemo } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { sortNewestFirst } from '@ravifi/shared';
-import { EmptyState } from '../../ui';
+import { projectDay, sortNewestFirst } from '@ravifi/shared';
+import { DayRule, EmptyState, VisuallyHidden } from '../../ui';
 import { formatCalendarDate } from '../../lib/format';
 import { useIsOwner, useViewer } from '../../lib/viewer';
 import { SnapshotCard } from './SnapshotCard';
@@ -40,20 +40,29 @@ export function TimelineView({ actions, emptyAction }: TimelineViewProps): React
   return (
     <section className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.identity}>
-          <h1 className={styles.title}>{project.name}</h1>
+        <h1 className={styles.title}>{project.name}</h1>
+        {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
+        {/* The project drawn to scale, one mark per entry, with its range written under the ends. */}
+        <div className={styles.range}>
+          <DayRule
+            days={project.durationDays}
+            marks={ordered.map((snapshot) => projectDay(snapshot.date, project))}
+          />
           <p className={styles.meta}>
-            {formatCalendarDate(project.firstDate)} to {formatCalendarDate(project.lastDate)} ·{' '}
-            {project.durationDays} days
+            <span>{formatCalendarDate(project.firstDate)}</span>
+            <VisuallyHidden> to </VisuallyHidden>
+            <span>{project.durationDays} days</span>
+            <VisuallyHidden>, ending </VisuallyHidden>
+            <span>{formatCalendarDate(project.lastDate)}</span>
           </p>
         </div>
-        {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
       </header>
 
       {ordered.length === 0 ? (
         <EmptyState
           title={isOwner ? 'No snapshots yet' : 'This journal has no snapshots yet'}
           action={emptyAction}
+          frames={3}
         >
           <p>
             {isOwner

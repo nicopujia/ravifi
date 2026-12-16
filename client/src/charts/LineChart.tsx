@@ -10,9 +10,10 @@
  *
  * - series are distinguished by marker SHAPE, dash STYLE and an inline
  *   end-of-line LABEL, so the two pistol-squat lines stay readable with no
- *   colour at all (`functional/08-visual-design-and-theming.md` § Legibility);
- * - every point is reachable and readable by pointer, touch AND keyboard, with
- *   the tooltip saying exactly what the accessible name says; and
+ *   color at all (`functional/08-visual-design-and-theming.md` § Legibility);
+ * - every point is reachable and readable by pointer, touch AND keyboard. A
+ *   pointer anywhere over the plot picks the nearest point, so nobody has to
+ *   hit a small dot, and the tooltip says what the accessible name says; and
  * - every chart also publishes its points as a visually hidden table, so a
  *   screen-reader user and a copy-paste user get the exact numbers.
  */
@@ -52,6 +53,8 @@ export interface LineChartProps {
   xLabel: string;
   yLabel: string;
   yFormat(value: number): string;
+  /** The text of the first horizontal tick, which names the axis: `Day 1`. */
+  xStartLabel: string;
   /** Reverses the vertical scale so a lower value reads higher (run times). */
   invertY?: boolean;
   emptyMessage: string;
@@ -59,13 +62,12 @@ export interface LineChartProps {
   caption: string;
 }
 
-/** Marker radius, hit radius and stroke widths, in pixels. */
+/** Marker radius, ring and stroke widths, in pixels. */
 const MARKER_RADIUS = 4;
-const HIT_RADIUS = 14;
+const RING_WIDTH = 2;
 const LINE_WIDTH = 2;
-const HALO_RADIUS = 8;
-const DASH_PATTERN = '7 5';
-const TICK_LENGTH = 4;
+const HALO_RADIUS = 9;
+const DASH_PATTERN = '6 5';
 
 interface PlottedPoint {
   key: string;
@@ -89,6 +91,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     xLabel,
     yLabel,
     yFormat,
+    xStartLabel,
     invertY = false,
     emptyMessage,
     caption,
@@ -135,7 +138,13 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     const yDomain = computeYDomain(series);
     if (yDomain === null) return null;
 
-    const yTicks = chooseYTicks(yDomain, 4);
+    // Repetitions and seconds are whole numbers, so a tick at 9.5 would be printed as a second "10".
+    const candidates = chooseYTicks(yDomain, 4);
+    const wholeNumbers = series.every((entry) =>
+      entry.points.every((point) => Number.isInteger(point.y)),
+    );
+    const wholeTicks = candidates.filter((tick) => Number.isInteger(tick));
+    const yTicks = wholeNumbers && wholeTicks.length > 0 ? wholeTicks : candidates;
     const yTickLabels = yTicks.map((tick) => yFormat(tick));
     const widestTick = yTickLabels.reduce(
       (widest, label) => Math.max(widest, estimateTextWidth(label, fontSize)),
@@ -149,10 +158,11 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     );
 
     const plot: PlotBox = (() => {
-      const left = clamp(fontSize * 1.6 + widestTick + fontSize * 0.6, 0, width * 0.45);
-      const right = width - clamp(seriesLabelWidth * 0.55 + fontSize, fontSize, width * 0.24);
-      const top = Math.round(lineHeight * 0.9);
-      const bottom = height - Math.round(lineHeight * 2.4);
+      const left = clamp(widestTick + fontSize * 0.8, 0, width * 0.45);
+      const right =
+        width - (series.length > 1 ? clamp(seriesLabelWidth * 0.55, 0, width * 0.2) : MARKER_RADIUS);
+      const top = Math.round(lineHeight * 0.7);
+      const bottom = height - Math.round(lineHeight * 1.5);
       return {
         left,
         right,
@@ -191,7 +201,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           date: point.date,
           valueLabel: point.valueLabel,
           accessibleName: `${prefix}${xLabel} ${point.x}, ${point.date}, ${point.valueLabel}`,
-          tooltipLines: [`${prefix}${xLabel} ${point.x}, ${point.date}`, point.valueLabel],
+          tooltipLines: [`${prefix}${point.valueLabel}`, `${xLabel} ${point.x}, ${point.date}`],
         });
       });
 
@@ -205,19 +215,25 @@ export function LineChart(props: LineChartProps): React.ReactElement {
       };
     });
 
-    // Inline end-of-line labels are one of the three non-colour channels that
-    // tell two series apart, so they must never land on top of each other.
-    const labelRows = separateLabelRows(
-      paths.map((path) =>
-        path.endLabel === null
+    // Inline end-of-line labels are one of the three non-color channels that
+    // tell two series apart, so they must never land on top of each other. They
+    // are placed from the top down, so the higher line always has the higher label.
+    // A lone series has no label: the heading above the chart already names it.
+    const fromTop = paths
+      .map((path, index) => ({ index, cy: path.endLabel?.cy ?? null }))
+      .sort((a, b) => (a.cy ?? 0) - (b.cy ?? 0));
+    const separated = separateLabelRows(
+      fromTop.map(({ cy }) =>
+        cy === null || series.length < 2
           ? null
-          : clamp(path.endLabel.cy - fontSize * 0.7, plot.top + fontSize * 0.8, plot.bottom),
+          : clamp(cy + fontSize * 0.1, plot.top + fontSize * 0.8, plot.bottom),
       ),
-      fontSize * 1.2,
+      fontSize * 1.3,
     );
-    const labelledPaths = paths.map((path, index) => ({
+    const labelRows = new Map(fromTop.map(({ index }, row) => [index, separated[row] ?? null]));
+    const labeledPaths = paths.map((path, index) => ({
       ...path,
-      labelY: labelRows[index] ?? null,
+      labelY: labelRows.get(index) ?? null,
     }));
 
     return {
@@ -228,7 +244,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
       xTicks,
       xScale,
       yScale,
-      paths: labelledPaths,
+      paths: labeledPaths,
       flat,
       lineHeight,
     };
@@ -262,6 +278,24 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     [pointCount],
   );
 
+  /** The point nearest to a pointer, weighing the day first: readers aim at a day, not at a dot. */
+  function nearestIndex(event: React.PointerEvent<SVGSVGElement>): number | null {
+    if (model === null) return null;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - box.left;
+    const y = event.clientY - box.top;
+    let best: number | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    model.flat.forEach((point, index) => {
+      const distance = Math.abs(point.cx - x) * 4 + Math.abs(point.cy - y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = index;
+      }
+    });
+    return best;
+  }
+
   if (!drawable || model === null) {
     return (
       <div className={styles.root} ref={containerRef}>
@@ -286,6 +320,16 @@ export function LineChart(props: LineChartProps): React.ReactElement {
         height={height}
         role="group"
         aria-label={caption}
+        onPointerMove={(event) => setHoverIndex(nearestIndex(event))}
+        onPointerLeave={() => setHoverIndex(null)}
+        onPointerDown={(event) => {
+          const nearest = nearestIndex(event);
+          if (nearest === null) return;
+          setHoverIndex(nearest);
+          pointRefs.current[nearest]?.focus();
+        }}
+        // A mouse press on the plot would otherwise move focus off the point just picked.
+        onMouseDown={(event) => event.preventDefault()}
       >
         {/* Horizontal grid, one quiet line per vertical tick. */}
         <g className={styles.grid} strokeWidth={1} aria-hidden="true">
@@ -297,28 +341,24 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           })}
         </g>
 
-        {/* Axes. */}
+        {/* The horizontal axis, and the hairline under the inspected day. */}
         <g className={styles.axis} strokeWidth={1} aria-hidden="true">
           <line x1={plot.left} x2={plot.right} y1={plot.bottom} y2={plot.bottom} />
-          {xTicks.map((tick) => {
-            const x = roundTo(xScale(tick));
-            return (
-              <line
-                key={`xtick-${tick}`}
-                x1={x}
-                x2={x}
-                y1={plot.bottom}
-                y2={plot.bottom + TICK_LENGTH}
-              />
-            );
-          })}
+          {inspected === undefined ? null : (
+            <line
+              x1={roundTo(inspected.cx)}
+              x2={roundTo(inspected.cx)}
+              y1={plot.top}
+              y2={plot.bottom}
+            />
+          )}
         </g>
 
         <g className={styles.axisText} aria-hidden="true">
           {yTicks.map((tick, index) => (
             <text
               key={`ylabel-${tick}`}
-              x={plot.left - fontSize * 0.5}
+              x={plot.left - fontSize * 0.8}
               y={roundTo(yScale(tick) + fontSize * 0.35)}
               textAnchor="end"
             >
@@ -329,32 +369,12 @@ export function LineChart(props: LineChartProps): React.ReactElement {
             <text
               key={`xlabel-${tick}`}
               x={roundTo(xScale(tick))}
-              y={roundTo(plot.bottom + TICK_LENGTH + fontSize * 1.1)}
+              y={roundTo(plot.bottom + fontSize * 1.45)}
               textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
             >
-              {tick}
+              {index === 0 ? xStartLabel : tick}
             </text>
           ))}
-        </g>
-
-        {/* Axis titles: the unit is always named, so a reversed time axis can
-            never be mistaken for a higher-is-better score. */}
-        <g className={styles.axisTitle} aria-hidden="true">
-          <text
-            x={roundTo((plot.left + plot.right) / 2)}
-            y={roundTo(height - fontSize * 0.3)}
-            textAnchor="middle"
-          >
-            {xLabel}
-          </text>
-          <text
-            transform={`translate(${roundTo(fontSize * 0.9)} ${roundTo(
-              (plot.top + plot.bottom) / 2,
-            )}) rotate(-90)`}
-            textAnchor="middle"
-          >
-            {yLabel}
-          </text>
         </g>
 
         {/* Trend lines. A one-point series has no path at all. */}
@@ -373,17 +393,18 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           ),
         )}
 
-        {/* Inline end-of-line labels: the third non-colour channel. */}
+        {/* Inline end-of-line labels: the third non-color channel. The words wear text color; the
+            line and the marker beside them carry the hue. */}
         <g aria-hidden="true">
-          {paths.map((path, index) => {
+          {paths.map((path) => {
             if (path.endLabel === null || path.labelY === null) return null;
             const estimated = estimateTextWidth(path.label, fontSize);
-            const wouldOverflow = path.endLabel.cx + fontSize * 0.7 + estimated > width;
+            const wouldOverflow = path.endLabel.cx + fontSize + estimated > width;
             return (
               <text
                 key={`endlabel-${path.id}`}
-                className={classNames(styles.seriesLabel, seriesToneClass(index))}
-                x={roundTo(path.endLabel.cx + (wouldOverflow ? -fontSize * 0.7 : fontSize * 0.7))}
+                className={styles.seriesLabel}
+                x={roundTo(path.endLabel.cx + (wouldOverflow ? -fontSize : fontSize))}
                 y={roundTo(path.labelY)}
                 textAnchor={wouldOverflow ? 'end' : 'start'}
               >
@@ -393,71 +414,36 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           })}
         </g>
 
-        {/* Points, focusable in DOM order. */}
-        {flat.map((point, index) => {
-          const active = inspectedIndex === index;
-          return (
-            <g
-              key={point.key}
-              ref={(node) => {
-                pointRefs.current[index] = node;
-              }}
-              className={styles.point}
-              tabIndex={index === rovingIndex ? 0 : -1}
-              role="img"
-              aria-label={point.accessibleName}
-              onKeyDown={(event) => moveFocus(event, index)}
-              onFocus={() => {
-                setActiveIndex(index);
-                setFocusedIndex(index);
-              }}
-              onBlur={() => setFocusedIndex((current) => (current === index ? null : current))}
-              onPointerEnter={() => setHoverIndex(index)}
-              onPointerLeave={() =>
-                setHoverIndex((current) => (current === index ? null : current))
-              }
-              onPointerDown={() => {
-                setActiveIndex(index);
-                setHoverIndex(index);
-                pointRefs.current[index]?.focus();
-              }}
-            >
+        {/* Points, focusable in DOM order. The pointer is handled by the whole plot above. */}
+        {flat.map((point, index) => (
+          <g
+            key={point.key}
+            ref={(node) => {
+              pointRefs.current[index] = node;
+            }}
+            className={classNames(styles.point, seriesToneClass(point.seriesIndex))}
+            tabIndex={index === rovingIndex ? 0 : -1}
+            role="img"
+            aria-label={point.accessibleName}
+            onKeyDown={(event) => moveFocus(event, index)}
+            onFocus={() => {
+              setActiveIndex(index);
+              setFocusedIndex(index);
+            }}
+            onBlur={() => setFocusedIndex((current) => (current === index ? null : current))}
+          >
+            {inspectedIndex === index ? (
               <circle
-                className={styles.hitArea}
+                className={styles.halo}
                 cx={roundTo(point.cx)}
                 cy={roundTo(point.cy)}
-                r={HIT_RADIUS}
+                r={HALO_RADIUS}
+                strokeWidth={LINE_WIDTH}
               />
-              {active ? (
-                <circle
-                  className={styles.halo}
-                  cx={roundTo(point.cx)}
-                  cy={roundTo(point.cy)}
-                  r={HALO_RADIUS}
-                  strokeWidth={LINE_WIDTH}
-                />
-              ) : null}
-              {point.marker === 'square' ? (
-                <rect
-                  className={styles.marker}
-                  x={roundTo(point.cx - MARKER_RADIUS)}
-                  y={roundTo(point.cy - MARKER_RADIUS)}
-                  width={MARKER_RADIUS * 2}
-                  height={MARKER_RADIUS * 2}
-                  strokeWidth={LINE_WIDTH * 0.75}
-                />
-              ) : (
-                <circle
-                  className={styles.marker}
-                  cx={roundTo(point.cx)}
-                  cy={roundTo(point.cy)}
-                  r={MARKER_RADIUS}
-                  strokeWidth={LINE_WIDTH * 0.75}
-                />
-              )}
-            </g>
-          );
-        })}
+            ) : null}
+            <Marker shape={point.marker} cx={point.cx} cy={point.cy} />
+          </g>
+        ))}
 
         {inspected === undefined ? null : (
           <Tooltip
@@ -499,6 +485,53 @@ export function LineChart(props: LineChartProps): React.ReactElement {
   );
 }
 
+/** A dot or a square, ringed in page color so overlapping points never merge into a blob. */
+function Marker(props: { shape: 'circle' | 'square'; cx: number; cy: number }): React.ReactElement {
+  const { shape, cx, cy } = props;
+  return shape === 'square' ? (
+    <rect
+      className={styles.marker}
+      x={roundTo(cx - MARKER_RADIUS)}
+      y={roundTo(cy - MARKER_RADIUS)}
+      width={MARKER_RADIUS * 2}
+      height={MARKER_RADIUS * 2}
+      strokeWidth={RING_WIDTH}
+    />
+  ) : (
+    <circle
+      className={styles.marker}
+      cx={roundTo(cx)}
+      cy={roundTo(cy)}
+      r={MARKER_RADIUS}
+      strokeWidth={RING_WIDTH}
+    />
+  );
+}
+
+/** How a line looks, drawn small beside its name: the same dash, marker and tone as the chart. */
+export function SeriesKey(props: {
+  index: number;
+  marker: 'circle' | 'square';
+  dash: 'solid' | 'dashed';
+}): React.ReactElement {
+  return (
+    <svg className={styles.key} width={32} height={12} viewBox="0 0 32 12" aria-hidden="true">
+      <g className={seriesToneClass(props.index)}>
+        <line
+          className={styles.line}
+          x1={1}
+          x2={31}
+          y1={6}
+          y2={6}
+          strokeWidth={LINE_WIDTH}
+          strokeDasharray={props.dash === 'dashed' ? DASH_PATTERN : undefined}
+        />
+        <Marker shape={props.marker} cx={16} cy={6} />
+      </g>
+    </svg>
+  );
+}
+
 /** Two chart tones is all the product ever needs; more series would alternate. */
 function seriesToneClass(index: number): string | undefined {
   return index % 2 === 0 ? styles.toneA : styles.toneB;
@@ -520,7 +553,7 @@ interface TooltipProps {
 
 /**
  * The visual half of point inspection. It says the same words as the point's
- * accessible name, wrapped onto two lines, and it is `aria-hidden` because the
+ * accessible name on two lines, the value first, and it is `aria-hidden` because the
  * point itself already carries that text.
  */
 function Tooltip(props: TooltipProps): React.ReactElement {
@@ -544,10 +577,9 @@ function Tooltip(props: TooltipProps): React.ReactElement {
         y={roundTo(top)}
         width={roundTo(boxWidth)}
         height={roundTo(boxHeight)}
-        strokeWidth={1}
       />
       <text
-        className={styles.tooltipText}
+        className={styles.tooltipValue}
         x={roundTo(left + padding)}
         y={roundTo(top + padding * 0.7 + fontSize)}
       >

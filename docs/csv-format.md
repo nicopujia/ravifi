@@ -43,7 +43,7 @@ Exports write the project row first and the snapshot rows in ascending calendar-
 import, row order does not matter.
 
 Columns are matched by header name, not position, so your columns may appear in any order. Every
-column listed below must be present exactly once. Additional columns Ravifi does not recognise are
+column listed below must be present exactly once. Additional columns Ravifi does not recognize are
 ignored. A missing or duplicated column, unreadable CSV, an unsupported format version, or a ZIP
 with no `snapshots.csv` at its root is a file-level error that blocks the whole import.
 
@@ -97,7 +97,7 @@ must be a valid `m:ss` value greater than zero.
 If two or more rows use the same snapshot date, every row involved in that duplicate is invalid.
 Ravifi does not use file order to pick a winner.
 
-An unrecognised `record_type` makes that row invalid.
+An unrecognized `record_type` makes that row invalid.
 
 ## Photo references
 

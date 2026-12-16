@@ -36,8 +36,7 @@ function NewSnapshot(): ReactElement {
     <>
       <SnapshotHeader title="New snapshot">
         <p>
-          A photo and a date make a snapshot. Every measurement below them is optional, so record
-          what you actually tested today.
+          A photo and a date make a snapshot. Everything else is what you tested that day.
         </p>
       </SnapshotHeader>
       <SnapshotForm

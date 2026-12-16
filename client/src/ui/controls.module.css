@@ -18,6 +18,18 @@
   transition: border-color 120ms ease-out;
 }
 
+/* A measurement being typed looks like the measurement it becomes. */
+.figure {
+  font-size: var(--font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  text-align: end;
+}
+
+.figure::placeholder {
+  font-weight: var(--font-weight-normal);
+}
+
 .control::placeholder {
   color: var(--text-secondary);
   opacity: 1;
@@ -36,4 +48,5 @@
 /* Errored controls change their border AND are described by the error text below them. */
 .control[aria-invalid='true'] {
   border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger);
 }

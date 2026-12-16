@@ -14,6 +14,9 @@ import { formatCalendarDate } from '../../lib/format';
 /** The x axis of every chart is the project day, named the same way everywhere. */
 export const X_LABEL = 'Project day';
 
+/** The first tick of that axis, which is always Day 1. */
+export const X_START_LABEL = 'Day 1';
+
 /** The restrained no-data state of a metric nobody has measured yet. */
 export const CHART_EMPTY_MESSAGE = 'Nothing recorded for this metric yet.';
 
@@ -23,6 +26,17 @@ const UNIT_PHRASE: Record<string, string> = {
   reps: 'repetitions',
   'm:ss': 'minutes and seconds',
 };
+
+/**
+ * The visible line under a chart's heading: its unit, and for the reversed run chart the one thing
+ * a reader needs so a time is never taken for a higher-is-better score. The full sentence of
+ * {@link chartCaption} names the chart for assistive technology.
+ */
+export function chartUnitLine(definition: ChartDefinition): string {
+  const unit = UNIT_PHRASE[definition.unit] ?? definition.unit;
+  const spelled = `${unit.charAt(0).toUpperCase()}${unit.slice(1)}`;
+  return definition.invertY ? `${spelled}. Faster is higher.` : spelled;
+}
 
 const DASH_PHRASE: Record<ChartSeries['dash'], string> = {
   solid: 'a solid line',

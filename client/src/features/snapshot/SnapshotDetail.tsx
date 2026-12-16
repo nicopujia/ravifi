@@ -14,13 +14,12 @@
 
 import { useMemo } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import type { SnapshotDto } from '@ravifi/shared';
-import { EmptyState, MissingPhoto, Photo, StatList } from '../../ui';
+import { projectDay, type SnapshotDto } from '@ravifi/shared';
+import { DayRule, MissingPhoto, Photo, StatList } from '../../ui';
 import { formatCalendarDateLong, projectDayLabel } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { useViewer } from '../../lib/viewer';
 import { filledMetrics } from '../timeline/snapshotMetrics';
-import { SnapshotHeader } from './SnapshotHeader';
 import styles from './SnapshotDetail.module.css';
 
 export interface SnapshotDetailProps {
@@ -44,11 +43,15 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
 
   return (
     <article className={styles.detail}>
-      <div className={styles.photo}>
+      <div className={styles.media}>
         {snapshot.photo === null ? (
-          <MissingPhoto label="No photo — this entry came from an import" />
+          <MissingPhoto
+            className={styles.missing}
+            label="No photo. This entry came from an import."
+          />
         ) : (
           <Photo
+            className={styles.photo}
             src={snapshot.photo.url}
             width={snapshot.photo.width}
             height={snapshot.photo.height}
@@ -58,32 +61,38 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
         )}
       </div>
 
-      <SnapshotHeader title={dayLabel} actions={actions}>
-        <p>{dateLabel}</p>
-      </SnapshotHeader>
+      <div className={styles.text}>
+        <header className={styles.heading}>
+          <h1 className={styles.day}>{dayLabel}</h1>
+          <p className={styles.date}>{dateLabel}</p>
+          <DayRule days={project.durationDays} marks={[projectDay(snapshot.date, project)]} />
+        </header>
 
-      <section className={styles.section} aria-labelledby={`${snapshot.id}-measurements`}>
-        <h2 className={styles.sectionTitle} id={`${snapshot.id}-measurements`}>
-          Measurements
-        </h2>
-        {stats.length === 0 ? (
-          <EmptyState title="Nothing was measured on this day">
-            <p>This snapshot is a photo and a date. That is a complete entry.</p>
-          </EmptyState>
-        ) : (
-          <StatList items={stats} />
-        )}
-      </section>
-
-      {notesHtml === null ? null : (
-        <section className={styles.section} aria-labelledby={`${snapshot.id}-notes`}>
-          <h2 className={styles.sectionTitle} id={`${snapshot.id}-notes`}>
-            Notes
+        <section className={styles.section} aria-labelledby={`${snapshot.id}-measurements`}>
+          <h2 className={styles.sectionTitle} id={`${snapshot.id}-measurements`}>
+            Measurements
           </h2>
-          {/* The string was produced by lib/markdown.ts, the client's only sanitizer. */}
-          <div className={styles.notes} dangerouslySetInnerHTML={{ __html: notesHtml }} />
+          {stats.length === 0 ? (
+            <p className={styles.nothing}>
+              Nothing was measured on this day. A photo and a date are a complete entry.
+            </p>
+          ) : (
+            <StatList items={stats} />
+          )}
         </section>
-      )}
+
+        {notesHtml === null ? null : (
+          <section className={styles.section} aria-labelledby={`${snapshot.id}-notes`}>
+            <h2 className={styles.sectionTitle} id={`${snapshot.id}-notes`}>
+              Notes
+            </h2>
+            {/* The string was produced by lib/markdown.ts, the client's only sanitizer. */}
+            <div className={styles.notes} dangerouslySetInnerHTML={{ __html: notesHtml }} />
+          </section>
+        )}
+
+        {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
+      </div>
     </article>
   );
 }

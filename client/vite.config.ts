@@ -34,7 +34,7 @@ export default defineConfig({
       injectRegister: null,
       manifestFilename: 'manifest.webmanifest',
       injectManifest: {
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       manifest: {
@@ -44,8 +44,8 @@ export default defineConfig({
         display: 'standalone',
         scope: '/',
         start_url: '/timeline',
-        background_color: '#fbfaf8',
-        theme_color: '#fbfaf8',
+        background_color: '#f4f5f4',
+        theme_color: '#f4f5f4',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

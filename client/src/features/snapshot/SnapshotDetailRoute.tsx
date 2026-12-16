@@ -56,7 +56,7 @@ function OwnerActions({
 
   return (
     <>
-      <LinkButton to={editPath} variant="primary" size="sm">
+      <LinkButton to={editPath} size="sm">
         Edit
       </LinkButton>
       <LinkButton to={`${editPath}?focus=date`} size="sm">

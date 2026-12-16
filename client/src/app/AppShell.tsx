@@ -6,7 +6,8 @@
  *
  * - {@link PlainShell} — landing, docs, the auth flow and project setup. Header, content, footer.
  * - {@link AppShell} — the signed-in app: the same header plus the primary navigation, which is a
- *   bottom bar on a phone and a side rail from --bp-md. The destinations and their order are fixed
+ *   bottom bar on a phone and part of the header from --bp-md, so photographs get the full width
+ *   of a wide screen. The destinations and their order are fixed
  *   by `functional/04-progress-views.md` § Primary navigation: Timeline, Compare, Charts,
  *   Settings, plus one control that starts a snapshot.
  * - {@link PublicShell} — a public profile: a read-only frame that says so in text and carries no
@@ -44,13 +45,20 @@ function SkipLink(): ReactElement {
   );
 }
 
-function Header(props: { brandTo: string; title?: string; note?: string }): ReactElement {
+function Header(props: {
+  brandTo: string;
+  title?: string;
+  note?: string;
+  /** The primary navigation: inside the header on a wide screen, fixed to the bottom on a phone. */
+  nav?: ReactElement;
+}): ReactElement {
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <Link className={styles.brand} to={props.brandTo}>
           Ravifi
         </Link>
+        {props.nav}
         {props.title === undefined && props.note === undefined ? null : (
           <div className={styles.headerMeta}>
             {props.title === undefined ? null : (
@@ -88,6 +96,8 @@ function RouteOutlet(): ReactElement {
 interface Destination {
   to: string;
   label: string;
+  /** The rest of the name where the bar has no room to draw it. It is always announced. */
+  labelRest?: string;
   icon: ReactElement;
   /** Match this path only; without it every path beneath it counts as current. */
   end?: boolean;
@@ -100,7 +110,10 @@ function NavBar(props: { ariaLabel: string; destinations: Destination[] }): Reac
     <nav className={styles.nav} aria-label={props.ariaLabel}>
       <ul className={styles.navList}>
         {props.destinations.map((destination) => (
-          <li key={destination.to}>
+          <li
+            key={destination.to}
+            className={destination.action === true ? styles.navActionItem : undefined}
+          >
             <NavLink
               to={destination.to}
               end={destination.end ?? false}
@@ -112,8 +125,13 @@ function NavBar(props: { ariaLabel: string; destinations: Destination[] }): Reac
                 )
               }
             >
-              {destination.icon}
-              <span>{destination.label}</span>
+              <span className={styles.navIcon}>{destination.icon}</span>
+              <span>
+                {destination.label}
+                {destination.labelRest === undefined ? null : (
+                  <span className={styles.navLabelRest}> {destination.labelRest}</span>
+                )}
+              </span>
             </NavLink>
           </li>
         ))}
@@ -164,7 +182,7 @@ const APP_DESTINATIONS: Destination[] = [
   { to: '/compare', label: 'Compare', icon: <CompareIcon /> },
   { to: '/charts', label: 'Charts', icon: <ChartsIcon /> },
   { to: '/settings', label: 'Settings', icon: <SettingsIcon /> },
-  { to: '/snapshots/new', label: 'New snapshot', icon: <PlusIcon />, action: true },
+  { to: '/snapshots/new', label: 'New', labelRest: 'snapshot', icon: <PlusIcon />, action: true },
 ];
 
 export function AppShell(): ReactElement {
@@ -177,14 +195,14 @@ export function AppShell(): ReactElement {
   return (
     <div className={styles.shell}>
       <SkipLink />
-      <Header brandTo="/timeline" />
+      <Header
+        brandTo="/timeline"
+        nav={<NavBar ariaLabel="Primary" destinations={APP_DESTINATIONS} />}
+      />
       <OfflineBanner />
-      <div className={styles.body}>
-        <NavBar ariaLabel="Primary" destinations={APP_DESTINATIONS} />
-        <Main withNav>
-          <RouteOutlet />
-        </Main>
-      </div>
+      <Main withNav>
+        <RouteOutlet />
+      </Main>
     </div>
   );
 }
@@ -209,14 +227,16 @@ export function PublicShell(): ReactElement {
   return (
     <div className={styles.shell}>
       <SkipLink />
-      <Header brandTo="/" title={name === '' ? undefined : name} note="Public profile, read only" />
+      <Header
+        brandTo="/"
+        title={name === '' ? undefined : name}
+        note="Public profile, read only"
+        nav={<NavBar ariaLabel="Profile" destinations={publicDestinations(name)} />}
+      />
       <OfflineBanner />
-      <div className={styles.body}>
-        <NavBar ariaLabel="Profile" destinations={publicDestinations(name)} />
-        <Main withNav>
-          <RouteOutlet />
-        </Main>
-      </div>
+      <Main withNav>
+        <RouteOutlet />
+      </Main>
     </div>
   );
 }

@@ -28,17 +28,17 @@
 }
 
 .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-fg);
 }
 
 .primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
+  background: color-mix(in oklab, var(--action) 84%, var(--surface-page));
 }
 
 .primary:active:not(:disabled) {
-  background: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
+  background: color-mix(in oklab, var(--action) 72%, var(--surface-page));
 }
 
 .danger {

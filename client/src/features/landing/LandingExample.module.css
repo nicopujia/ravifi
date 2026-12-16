@@ -1,0 +1,79 @@
+/* A drawn comparison, laid out like the real one: two prints that touch, then the numbers. */
+
+.example {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) 2px;
+}
+
+.print {
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  aspect-ratio: 3 / 4;
+}
+
+.figure {
+  inline-size: 100%;
+  block-size: 100%;
+  fill: var(--border-strong);
+}
+
+.day {
+  font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.row {
+  display: grid;
+  align-items: baseline;
+  grid-template-areas:
+    '. label .'
+    'earlier change later';
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.label {
+  grid-area: label;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  text-align: center;
+}
+
+.value,
+.change {
+  font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
+  line-height: var(--line-height-tight);
+}
+
+.value {
+  grid-area: earlier;
+}
+
+.change {
+  grid-area: change;
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+.value:last-child {
+  grid-area: later;
+  text-align: end;
+}
+
+.caption {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}

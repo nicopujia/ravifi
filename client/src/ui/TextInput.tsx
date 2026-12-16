@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import controls from './controls.module.css';
-import { Field, describedBy } from './Field';
+import { Field, describedBy, type FieldLayout } from './Field';
 
 /** Everything every entry primitive in the kit accepts. */
 export interface BaseFieldProps {
@@ -11,6 +11,8 @@ export interface BaseFieldProps {
   required?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** See `FieldProps.layout`. Only the number-shaped fields offer the row. */
+  layout?: FieldLayout;
 }
 
 export interface TextInputProps extends BaseFieldProps {

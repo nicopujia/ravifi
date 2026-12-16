@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import controls from './controls.module.css';
 import styles from './NumberField.module.css';
 import type { BaseFieldProps } from './TextInput';
+import { cx } from './cx';
 import { Field, describedBy } from './Field';
 
 export interface NumberFieldProps extends BaseFieldProps {
@@ -30,6 +31,7 @@ export function NumberField({
   required = false,
   disabled = false,
   autoFocus = false,
+  layout = 'stack',
   value,
   onChange,
   mode,
@@ -38,17 +40,17 @@ export function NumberField({
 }: NumberFieldProps): ReactElement {
   const suffixId = suffix === undefined ? undefined : `${id}-suffix`;
   return (
-    <Field htmlFor={id} label={label} hint={hint} error={error} required={required}>
+    <Field htmlFor={id} label={label} hint={hint} error={error} required={required} layout={layout}>
       <div className={styles.row}>
         <input
           id={id}
-          className={controls.control}
+          className={cx(controls.control, layout === 'row' && controls.figure)}
           type="text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           required={required}
           disabled={disabled}
-            autoFocus={autoFocus}
+          autoFocus={autoFocus}
           placeholder={placeholder}
           inputMode={mode === 'decimal' ? 'decimal' : 'numeric'}
           autoComplete="off"

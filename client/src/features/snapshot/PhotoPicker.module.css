@@ -1,13 +1,9 @@
 /*
- * The photo section of the snapshot form. The photograph is the loudest thing on the page and
- * everything around it is quiet (functional/08 § Information hierarchy), so this sheet is spacing,
- * one border and nothing decorative.
+ * The photo section of the snapshot form: a short dashed box until there is a photo, and the photo
+ * itself with two quiet buttons under it once there is.
  */
 
 .section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -15,39 +11,53 @@
 }
 
 .legend {
-  padding: 0;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
+  padding: 0 0 var(--space-2);
+  font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
-  color: var(--text-primary);
 }
 
 .requirement {
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-stretch: normal;
   font-weight: var(--font-weight-normal);
 }
 
-/* The preview keeps the photo's own aspect ratio (the Photo primitive reserves the box), and is
-   capped in height so the fields below stay reachable on a phone. */
-.preview {
-  max-inline-size: var(--measure);
+.filled,
+.blank {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.preview > * {
-  max-block-size: 60vh;
+.blank {
+  justify-content: center;
+  padding: var(--space-5) var(--space-4);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+}
+
+/* The whole photo at its own shape, capped so the fields below stay within reach. The ratio token
+   reads "width / height", so multiplying by it turns a height into a width. */
+.filled .photo {
+  inline-size: min(100%, calc(60dvh * var(--photo-ratio)));
 }
 
 .status {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-size: var(--font-size-sm);
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .source {
-  font-size: var(--font-size-sm);
   color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
   overflow-wrap: anywhere;
 }
 
@@ -55,25 +65,24 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  font-size: var(--font-size-sm);
   color: var(--danger);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
 }
 
 .errorIcon {
   flex: none;
-  margin-block-start: var(--space-1);
+  margin-block-start: 0.1em;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
-.actionLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.actions > * {
+  flex: 1 1 auto;
 }
 
 /* The two real inputs. The buttons above are what a person operates; these carry the platform
@@ -87,4 +96,18 @@
   clip-path: inset(50%);
   overflow: hidden;
   white-space: nowrap;
+}
+
+@media (min-width: 48rem) {
+  .blank {
+    min-block-size: 24rem;
+  }
+
+  .filled .photo {
+    inline-size: min(100%, calc((100dvh - 16rem) * var(--photo-ratio)));
+  }
+
+  .actions > * {
+    flex: 0 1 auto;
+  }
 }

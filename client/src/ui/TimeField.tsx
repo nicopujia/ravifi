@@ -26,6 +26,7 @@ export function TimeField({
   required = false,
   disabled = false,
   autoFocus = false,
+  layout = 'stack',
   value,
   onChange,
 }: TimeFieldProps): ReactElement {
@@ -59,11 +60,11 @@ export function TimeField({
   }
 
   return (
-    <Field htmlFor={id} label={label} hint={hint} error={error} required={required}>
+    <Field htmlFor={id} label={label} hint={hint} error={error} required={required} layout={layout}>
       <input
         ref={inputRef}
         id={id}
-        className={cx(controls.control, styles.input)}
+        className={cx(controls.control, styles.input, layout === 'row' && controls.figure, layout === 'row' && styles.inRow)}
         type="text"
         value={value}
         onChange={handleChange}

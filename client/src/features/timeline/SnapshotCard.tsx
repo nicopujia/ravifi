@@ -14,7 +14,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import type { ProjectDto, SnapshotDto } from '@ravifi/shared';
-import { Card, MissingPhoto, Photo, StatList, cx } from '../../ui';
+import { MissingPhoto, Photo, StatList, cx } from '../../ui';
 import { formatCalendarDateLong, projectDayLabel } from '../../lib/format';
 import { filledMetrics } from './snapshotMetrics';
 import styles from './SnapshotCard.module.css';
@@ -25,9 +25,8 @@ export interface SnapshotCardProps {
   /** The detail route for this snapshot in the space the viewer is browsing. */
   to: string;
   /**
-   * The newest snapshot. It is the top of the journal, so it carries the strongest emphasis the
-   * quiet character allows: an accent edge, a larger day line, and the word "Latest" in text so
-   * the distinction survives without colour.
+   * The newest snapshot. It is the top of the journal, so its photograph and its numbers are the
+   * largest on the sheet and the word "Latest" says why. Older entries are small prints under it.
    */
   latest?: boolean;
 }
@@ -44,23 +43,24 @@ export function SnapshotCard({
   const photo = snapshot.photo;
 
   return (
-    <Card as="li" emphasis={latest ? 'primary' : 'normal'}>
-      <div className={cx(styles.body, latest && styles.bodyLatest)}>
-        <div className={styles.media}>
-          {photo === null ? (
-            <MissingPhoto />
-          ) : (
-            <Photo
-              src={photo.url}
-              width={photo.width}
-              height={photo.height}
-              alt={`Progress photo from ${dateLabel}`}
-              loading={latest ? 'eager' : 'lazy'}
-            />
-          )}
-        </div>
+    <li className={cx(styles.entry, latest && styles.latest)}>
+      <div className={styles.media}>
+        {photo === null ? (
+          <MissingPhoto className={styles.photo} />
+        ) : (
+          <Photo
+            className={styles.photo}
+            src={photo.url}
+            width={photo.width}
+            height={photo.height}
+            alt={`Progress photo from ${dateLabel}`}
+            loading={latest ? 'eager' : 'lazy'}
+          />
+        )}
+      </div>
 
-        <div className={styles.text}>
+      <div className={styles.text}>
+        <div className={styles.heading}>
           {latest ? <p className={styles.flag}>Latest</p> : null}
           <h2 className={styles.day}>
             <Link className={styles.link} to={to}>
@@ -68,13 +68,9 @@ export function SnapshotCard({
             </Link>
           </h2>
           <p className={styles.date}>{dateLabel}</p>
-          {metrics.length === 0 ? null : (
-            <div className={styles.metrics}>
-              <StatList items={metrics} dense />
-            </div>
-          )}
         </div>
+        {metrics.length === 0 ? null : <StatList items={metrics} dense={!latest} />}
       </div>
-    </Card>
+    </li>
   );
 }

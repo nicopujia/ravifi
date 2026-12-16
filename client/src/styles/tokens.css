@@ -1,7 +1,7 @@
 /*
  * Ravifi design tokens.
  *
- * Every colour, space, radius, type and elevation value in the product is declared here.
+ * Every color, space, radius, type and elevation value in the product is declared here.
  * Component CSS may reference ONLY these custom properties — a literal colour in a component
  * stylesheet is a defect, because changing the palette must stay a one-file change
  * (.jri/specs/architecture/11-visual-system.md § Token layer).
@@ -15,51 +15,55 @@
  * client/src/styles/contrast.test.ts, which parses THIS FILE. The dark set is a deliberate design,
  * not a computed inversion.
  *
- * Character: a quiet, photo-led journal. Warm neutrals, one restrained accent, no saturated
- * "fitness" colour anywhere. Photographs are the only things in the interface allowed to be loud.
+ * Character: a contact sheet. Neutral gray, like the table prints are judged on, so it casts no
+ * color onto skin. Controls are ink. The one accent marks data and selection, nothing else, so
+ * photographs stay the most colorful thing on the screen.
  */
 
 :root {
   /* -- surfaces ------------------------------------------------------------------------- */
-  --surface-page: #fbfaf8;
+  --surface-page: #f4f5f4;
   --surface-raised: #ffffff;
-  --surface-sunken: #f1eee9;
+  --surface-sunken: #e6e8e7;
 
   /* -- text ----------------------------------------------------------------------------- */
-  --text-primary: #232020;
-  --text-secondary: #5f5952;
-  --text-inverse: #fbfaf8;
+  --text-primary: #131617;
+  --text-secondary: #545b5e;
+  --text-inverse: #f4f5f4;
 
   /* -- lines ---------------------------------------------------------------------------- */
-  --border-subtle: #e6e1d9;
-  --border-strong: #8f8779;
-  --focus-ring: #2d5c8a;
+  --border-subtle: #d5d9d8;
+  --border-strong: #7a8285;
+  --focus-ring: #2b3fd6;
 
   /* -- controls ------------------------------------------------------------------------- */
   --control-bg: #ffffff;
-  --control-bg-hover: #f4f1ec;
-  --control-bg-active: #e9e4dc;
-  --control-fg: #232020;
+  --control-bg-hover: #eceeed;
+  --control-bg-active: #dde0df;
+  --control-fg: #131617;
 
-  /* -- one restrained accent ------------------------------------------------------------ */
-  --accent: #2f4858;
-  --accent-fg: #fbfaf8;
-  --accent-quiet: #eef2f5;
+  /* The main button is ink, not the accent: on a page of photographs the accent means "data". */
+  --action: #131617;
+  --action-fg: #f4f5f4;
 
-  --danger: #8c2f22;
-  --danger-fg: #fbfaf8;
-  --danger-quiet: #fbeeec;
+  /* -- one accent, for data and selection ------------------------------------------------- */
+  --accent: #2b3fd6;
+  --accent-fg: #ffffff;
+  --accent-quiet: #e3e6fa;
+
+  --danger: #a3261b;
+  --danger-fg: #ffffff;
+  --danger-quiet: #f9e5e2;
 
   /* -- charts --------------------------------------------------------------------------- */
-  --chart-grid: #e6e1d9;
-  --chart-axis: #6f6961;
-  --chart-line-1: #2f4858;
-  --chart-line-2: #8a5320;
-  --chart-point: #232020;
+  --chart-grid: #dde0df;
+  --chart-axis: #676f72;
+  --chart-line-1: #2b3fd6;
+  --chart-line-2: #b4530a;
+  --chart-point: #131617;
 
-  /* -- shadow --------------------------------------------------------------------------- */
-  --elevation-raised: 0 1px 2px rgb(35 32 32 / 6%), 0 1px 1px rgb(35 32 32 / 4%);
-  --elevation-overlay: 0 8px 32px rgb(35 32 32 / 18%), 0 2px 8px rgb(35 32 32 / 10%);
+  /* -- shadow: dialogs only, nothing on the page floats ------------------------------------ */
+  --elevation-overlay: 0 12px 40px rgb(19 22 23 / 22%);
 
   /* -- space ---------------------------------------------------------------------------- */
   --space-1: 0.25rem;
@@ -71,28 +75,35 @@
   --space-7: 3rem;
   --space-8: 4rem;
 
-  /* -- radius --------------------------------------------------------------------------- */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.875rem;
+  /* -- radius: prints have square corners, controls are barely softened --------------------- */
+  --radius-sm: 0.125rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
 
   /* -- type ----------------------------------------------------------------------------- */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Headings and measurements are set slightly narrow: large figures still fit a phone column. */
+  --font-stretch-display: 86%;
 
   --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-md: 1rem;
-  --font-size-lg: 1.125rem;
-  --font-size-xl: 1.375rem;
-  --font-size-2xl: 1.75rem;
+  --font-size-lg: 1.1875rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 2rem;
+  --font-size-3xl: 2.75rem;
+  --font-size-4xl: 3.75rem;
 
-  --line-height-tight: 1.25;
-  --line-height-normal: 1.6;
+  --line-height-tight: 1.15;
+  --line-height-snug: 1.35;
+  --line-height-normal: 1.55;
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
-  --font-weight-semibold: 600;
+  --font-weight-semibold: 620;
 
   /* -- layout --------------------------------------------------------------------------- */
   /* Two breakpoints only. Wider viewports add horizontal space and reposition navigation;
@@ -100,45 +111,55 @@
   --bp-md: 48rem;
   --bp-lg: 72rem;
   --measure: 38rem;
+  --gutter: 1rem;
   --touch-target: 2.75rem;
+  --unit-width: 2.75rem;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    /* Warm near-black rather than pure black, so photographs sit on a surface instead of a void. */
-    --surface-page: #171614;
-    --surface-raised: #201e1b;
-    --surface-sunken: #100f0e;
+    /* Near-black and neutral, so photographs sit on a surface instead of in a void. */
+    --surface-page: #111314;
+    --surface-raised: #1b1e20;
+    --surface-sunken: #232729;
 
-    --text-primary: #ece8e1;
-    --text-secondary: #aaa398;
-    --text-inverse: #171614;
+    --text-primary: #eceeed;
+    --text-secondary: #a3abae;
+    --text-inverse: #111314;
 
-    --border-subtle: #302d29;
-    --border-strong: #6e685f;
-    --focus-ring: #8fbce8;
+    --border-subtle: #2d3235;
+    --border-strong: #737c80;
+    --focus-ring: #9aa8ff;
 
-    --control-bg: #262320;
-    --control-bg-hover: #302d29;
-    --control-bg-active: #3a3630;
-    --control-fg: #ece8e1;
+    --control-bg: #1b1e20;
+    --control-bg-hover: #282c2f;
+    --control-bg-active: #353a3d;
+    --control-fg: #eceeed;
 
-    /* The accent inverts in role, not in hue: a light slate-blue reading on a dark ground. */
-    --accent: #a9c8dc;
-    --accent-fg: #171614;
-    --accent-quiet: #22303a;
+    --action: #eceeed;
+    --action-fg: #111314;
 
-    --danger: #f0a091;
-    --danger-fg: #171614;
-    --danger-quiet: #33211d;
+    /* The same blue at a step chosen for the dark surface, not a computed inversion. */
+    --accent: #7f92ff;
+    --accent-fg: #0d0f1c;
+    --accent-quiet: #23284a;
 
-    --chart-grid: #2b2825;
-    --chart-axis: #8b8479;
-    --chart-line-1: #a9c8dc;
-    --chart-line-2: #d49a5c;
-    --chart-point: #ece8e1;
+    --danger: #ff9486;
+    --danger-fg: #1d0906;
+    --danger-quiet: #3b1c18;
 
-    --elevation-raised: 0 1px 2px rgb(0 0 0 / 40%), 0 1px 1px rgb(0 0 0 / 30%);
-    --elevation-overlay: 0 8px 32px rgb(0 0 0 / 60%), 0 2px 8px rgb(0 0 0 / 40%);
+    --chart-grid: #292d30;
+    --chart-axis: #8d969a;
+    --chart-line-1: #7f92ff;
+    --chart-line-2: #b96a1c;
+    --chart-point: #eceeed;
+
+    --elevation-overlay: 0 12px 40px rgb(0 0 0 / 65%);
   }
 }

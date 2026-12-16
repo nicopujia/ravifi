@@ -3,6 +3,7 @@
  * Everything here references tokens.css and never a literal colour.
  */
 
+@import './fonts.css';
 @import './tokens.css';
 
 *,
@@ -46,6 +47,10 @@ body {
   line-height: var(--line-height-normal);
   font-weight: var(--font-weight-normal);
   -webkit-font-smoothing: antialiased;
+  /* The family has real weights and no italic file: slant emphasis in notes, fake nothing else. */
+  font-synthesis: style;
+  /* Archivo sets its word space tight, which runs numbers and units together. */
+  word-spacing: 0.06em;
   text-rendering: optimizeLegibility;
 }
 
@@ -55,8 +60,7 @@ h3,
 h4 {
   line-height: var(--line-height-tight);
   font-weight: var(--font-weight-semibold);
-  /* Restrained typography: headings carry hierarchy through size and space, not through weight
-     contests or letter-spacing tricks (functional/08 § Design character). */
+  font-stretch: var(--font-stretch-display);
   text-wrap: balance;
 }
 
@@ -94,6 +98,7 @@ button,
 textarea,
 select {
   font: inherit;
+  word-spacing: inherit;
   color: inherit;
 }
 

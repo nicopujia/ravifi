@@ -1,7 +1,6 @@
 /*
- * A button is a calm rectangle with a soft radius. No gradient, no glow, no uppercase tracking,
- * no aggressive weight: nothing here may compete with a photograph
- * (functional/08-visual-design-and-theming.md § Design character).
+ * A button is a calm rectangle with barely softened corners. The main one is ink and the rest are
+ * outlines, so nothing here competes with a photograph (functional/08 § Design character).
  */
 
 .button {
@@ -12,7 +11,7 @@
   min-block-size: var(--touch-target);
   padding-block: var(--space-2);
   padding-inline: var(--space-4);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--control-bg);
   color: var(--control-fg);
@@ -49,22 +48,22 @@
   border-color: var(--border-strong);
 }
 
-/* -- primary: the single restrained accent ---------------------------------------------- */
+/* -- primary: ink ------------------------------------------------------------------------ */
 .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-fg);
+  background: var(--action);
+  border-color: var(--action);
+  color: var(--action-fg);
 }
 
 .primary:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
-  border-color: color-mix(in oklab, var(--accent) 88%, var(--text-primary));
+  background: color-mix(in oklab, var(--action) 84%, var(--surface-page));
+  border-color: color-mix(in oklab, var(--action) 84%, var(--surface-page));
 }
 
 .primary:active:not(:disabled),
 .primary[aria-pressed='true'] {
-  background: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
-  border-color: color-mix(in oklab, var(--accent) 76%, var(--text-primary));
+  background: color-mix(in oklab, var(--action) 72%, var(--surface-page));
+  border-color: color-mix(in oklab, var(--action) 72%, var(--surface-page));
 }
 
 /* -- danger: only inside a confirmation flow -------------------------------------------- */

@@ -1,7 +1,10 @@
 import type { ReactElement, ReactNode } from 'react';
 import styles from './Field.module.css';
+import { cx } from './cx';
 import { VisuallyHidden } from './VisuallyHidden';
 import { WarningIcon } from './icons';
+
+export type FieldLayout = 'stack' | 'row';
 
 export interface FieldProps {
   /** The id of the control this label points at. Hint and error ids are derived from it. */
@@ -10,6 +13,8 @@ export interface FieldProps {
   hint?: ReactNode;
   error?: string;
   required?: boolean;
+  /** `row` puts the label and hint beside a short control, for a list of similar entries. */
+  layout?: FieldLayout;
   children: ReactNode;
 }
 
@@ -39,14 +44,22 @@ export function describedBy(
  * Label, control, hint, error — in that order, always as text. The control itself owns
  * `aria-describedby` and `aria-invalid`; this component owns the ids they point at.
  */
-export function Field({ htmlFor, label, hint, error, required = false, children }: FieldProps): ReactElement {
+export function Field({
+  htmlFor,
+  label,
+  hint,
+  error,
+  required = false,
+  layout = 'stack',
+  children,
+}: FieldProps): ReactElement {
   return (
-    <div className={styles.field}>
+    <div className={cx(styles.field, layout === 'row' && styles.row)}>
       <label className={styles.label} htmlFor={htmlFor}>
         {label}
         {required ? <span className={styles.requirement}> (required)</span> : null}
       </label>
-      {children}
+      <div className={styles.control}>{children}</div>
       {hint !== undefined && hint !== null && hint !== '' ? (
         <p className={styles.hint} id={hintId(htmlFor)}>
           {hint}

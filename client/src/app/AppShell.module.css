@@ -1,11 +1,10 @@
 /*
  * The three frames of the product: the plain frame (landing, docs, auth), the signed-in app frame
- * and the read-only public-profile frame. They share a header, a main region and — where there is
- * navigation — a bar that becomes a rail at --bp-md.
+ * and the read-only public-profile frame. They share a header, a main region and, where there is
+ * navigation, a bar at the bottom of a phone that moves into the header at --bp-md.
  *
  * The two breakpoints are the ones in tokens.css: --bp-md 48rem and --bp-lg 72rem. A media query
- * cannot read a custom property, so the width is written as the same literal the token declares;
- * nothing else in this sheet carries a value of its own.
+ * cannot read a custom property, so the width is written as the same literal the token declares.
  */
 
 .shell {
@@ -35,31 +34,30 @@
   transform: none;
 }
 
+/* On a phone the header scrolls away with the page: the screen belongs to the photograph, and the
+   navigation is at the bottom anyway. */
 .header {
-  position: sticky;
-  z-index: 2;
-  inset-block-start: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  padding-block-start: max(var(--space-3), env(safe-area-inset-top));
-  border-block-end: 1px solid var(--border-subtle);
-  background: var(--surface-page);
+  padding-block: calc(var(--space-1) + env(safe-area-inset-top)) var(--space-1);
+  padding-inline: var(--gutter);
 }
 
 .headerInner {
   display: flex;
   inline-size: 100%;
   max-inline-size: var(--bp-lg);
+  min-block-size: var(--touch-target);
   margin-inline: auto;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .brand {
+  display: inline-flex;
+  min-block-size: var(--touch-target);
+  align-items: center;
   color: var(--text-primary);
   font-size: var(--font-size-lg);
+  font-stretch: var(--font-stretch-display);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-tight);
   text-decoration: none;
@@ -86,28 +84,27 @@
 .headerNote {
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
-  line-height: var(--line-height-tight);
-}
-
-.body {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
+  line-height: var(--line-height-snug);
 }
 
 .main {
   flex: 1 1 auto;
   inline-size: 100%;
-  max-inline-size: var(--bp-lg);
+  max-inline-size: calc(var(--bp-lg) + var(--gutter) * 2);
   margin-inline: auto;
-  padding: var(--space-4);
+  padding: var(--space-3) var(--gutter) var(--space-7);
 }
 
-/* Room for the fixed bar, so the last card is never trapped under it. The bar is one touch target
-   plus the label line and its padding. */
-.mainWithNav {
-  padding-block-end: calc(var(--touch-target) + var(--space-7) + env(safe-area-inset-bottom));
+.main:focus {
+  outline: none;
 }
+
+/* Room for the fixed bar, so the last entry is never trapped under it. */
+.mainWithNav {
+  padding-block-end: calc(var(--touch-target) + var(--space-8) + env(safe-area-inset-bottom));
+}
+
+/* -- the bar, on a phone ------------------------------------------------------------------- */
 
 .nav {
   position: fixed;
@@ -115,32 +112,28 @@
   inset-block-end: 0;
   inset-inline: 0;
   border-block-start: 1px solid var(--border-subtle);
-  background: var(--surface-raised);
+  background: var(--surface-page);
   padding-block-end: env(safe-area-inset-bottom);
-  box-shadow: var(--elevation-raised);
 }
 
 .navList {
   display: grid;
-  grid-auto-flow: column;
+  max-inline-size: 32rem;
   grid-auto-columns: 1fr;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-1);
+  grid-auto-flow: column;
+  margin: 0 auto;
+  padding: 0 var(--space-1);
   list-style: none;
 }
 
 .navLink {
+  position: relative;
   display: flex;
-  min-block-size: var(--touch-target);
-  height: 100%;
+  min-block-size: 3.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  padding: var(--space-2) var(--space-1);
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
   color: var(--text-secondary);
   font-size: var(--font-size-xs);
   line-height: var(--line-height-tight);
@@ -148,45 +141,68 @@
   text-decoration: none;
 }
 
+.navLink:focus-visible {
+  outline-offset: -3px;
+}
+
 .navLink:hover {
-  background: var(--control-bg-hover);
   color: var(--text-primary);
-  text-decoration: none;
 }
 
-/* The current destination is marked by fill, weight and an inset rule as well as by colour, and it
-   carries aria-current="page" for assistive technology. */
+/* The current destination is marked by a rule and by weight as well as by color, and it carries
+   aria-current="page" for assistive technology. */
+.navLink::before {
+  position: absolute;
+  inset-block-start: -1px;
+  inset-inline: 22%;
+  block-size: 3px;
+  background: transparent;
+  content: '';
+}
+
 .navLinkActive {
-  background: var(--accent-quiet);
   color: var(--text-primary);
-  font-weight: var(--font-weight-medium);
-  box-shadow: inset 0 -2px 0 0 var(--accent);
+  font-weight: var(--font-weight-semibold);
 }
 
-.navLinkActive:hover {
-  background: var(--accent-quiet);
+.navLinkActive::before {
+  background: var(--accent);
 }
 
-/* Starting a snapshot is the one action in the bar. It is distinguished by its outline and fill
-   rather than by size, so it reads as available rather than as an advertisement. */
+.navIcon {
+  display: grid;
+  block-size: 1.625rem;
+  place-items: center;
+}
+
+/* Starting a snapshot is the one action in the bar, so it is the one filled shape. */
 .navAction {
-  border-color: var(--accent);
-  background: var(--accent-quiet);
   color: var(--text-primary);
   font-weight: var(--font-weight-medium);
 }
 
-.navAction:hover {
-  background: var(--accent-quiet);
-  color: var(--text-primary);
+.navAction .navIcon {
+  inline-size: 2.75rem;
+  border-radius: var(--radius-md);
+  background: var(--action);
+  color: var(--action-fg);
+}
+
+/* Kept in the accessible name, not drawn, where the bar is too narrow for two words. */
+.navLabelRest {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .footer {
   inline-size: 100%;
-  max-inline-size: var(--bp-lg);
+  max-inline-size: calc(var(--bp-lg) + var(--gutter) * 2);
   margin-inline: auto;
-  padding: var(--space-5) var(--space-4) var(--space-7);
-  border-block-start: 1px solid var(--border-subtle);
+  padding: 0 var(--gutter) calc(var(--space-5) + env(safe-area-inset-bottom));
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
 }
@@ -194,67 +210,108 @@
 .footerLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  gap: 0 var(--space-5);
   margin: 0;
-  padding: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border-subtle);
   list-style: none;
 }
 
-/* --bp-md: the bar becomes a rail on the inline start edge. Same destinations, same order, same
-   labels — a wider viewport moves the navigation and adds space, it never changes what is here. */
+.footerLinks a {
+  display: inline-flex;
+  min-block-size: var(--touch-target);
+  align-items: center;
+  color: inherit;
+}
+
+/* --bp-md: the bar joins the header. Same destinations, same order, same labels. */
 @media (min-width: 48rem) {
-  .body {
-    flex-direction: row;
-    inline-size: 100%;
-    max-inline-size: var(--bp-lg);
-    margin-inline: auto;
-    gap: var(--space-5);
-    padding-inline: var(--space-4);
+  .header {
+    position: sticky;
+    z-index: 2;
+    inset-block-start: 0;
+    padding-block: env(safe-area-inset-top) 0;
+    border-block-end: 1px solid var(--border-subtle);
+    background: var(--surface-page);
+  }
+
+  .headerInner {
+    min-block-size: 3.5rem;
+    gap: var(--space-6);
+  }
+
+  .main {
+    padding-block-start: var(--space-6);
+  }
+
+  .mainWithNav {
+    padding-block-end: var(--space-8);
   }
 
   .nav {
-    position: sticky;
-    /* The sticky offset is the header's own height plus the content's top padding, so the rail
-       starts level with the first card and then stays below the sticky header while scrolling. */
-    z-index: 1;
-    inset-block-start: calc(var(--space-7) + var(--space-4));
-    inset-block-end: auto;
-    inset-inline: auto;
-    align-self: start;
-    inline-size: calc(var(--space-8) * 3);
-    flex: 0 0 auto;
-    padding-block: 0;
-    border-block-start: 0;
+    position: static;
+    flex: 1 1 auto;
+    border: 0;
     background: none;
-    box-shadow: none;
+    padding: 0;
   }
 
   .navList {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    gap: var(--space-1);
+    display: flex;
+    max-inline-size: none;
+    align-items: center;
+    gap: var(--space-5);
     padding: 0;
   }
 
   .navLink {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
+    min-block-size: 3.5rem;
     font-size: var(--font-size-sm);
-    text-align: start;
   }
 
-  .main {
-    max-inline-size: none;
-    padding-inline: 0;
+  .navLink .navIcon {
+    display: none;
   }
 
-  .mainWithNav {
-    padding-block-end: var(--space-7);
+  .navLink::before {
+    inset-block: auto -1px;
+    inset-inline: 0;
   }
 
-  .footer {
-    padding-inline: 0;
+  .navActionItem {
+    margin-inline-start: auto;
+  }
+
+  .navAction {
+    min-block-size: 2.5rem;
+    flex-direction: row;
+    gap: var(--space-2);
+    padding-inline: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--action);
+    color: var(--action-fg);
+  }
+
+  .navAction:hover {
+    background: color-mix(in oklab, var(--action) 84%, var(--surface-page));
+    color: var(--action-fg);
+  }
+
+  .navAction .navIcon {
+    display: grid;
+    inline-size: auto;
+    background: none;
+    color: inherit;
+  }
+
+  .navAction::before {
+    display: none;
+  }
+
+  .navLabelRest {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    clip-path: none;
   }
 }

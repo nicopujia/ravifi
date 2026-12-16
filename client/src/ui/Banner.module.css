@@ -8,9 +8,8 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: var(--surface-raised);
+  background: var(--surface-sunken);
   color: var(--text-primary);
 }
 
@@ -29,15 +28,14 @@
 
 .kind {
   font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+  line-height: var(--line-height-snug);
   color: var(--text-secondary);
 }
 
 .title {
   font-size: var(--font-size-md);
-  font-weight: var(--font-weight-medium);
-  line-height: var(--line-height-tight);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
 }
 
 .message {
@@ -45,26 +43,47 @@
   line-height: var(--line-height-normal);
 }
 
+.message > * + * {
+  margin-block-start: var(--space-2);
+}
+
 .action {
   flex: none;
-  align-self: center;
+}
+
+/* A narrow banner, on a phone or in a form column, has no room for a sentence and a button side by
+   side, so the button goes underneath, level with the text. */
+.withAction {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+
+.withAction .content {
+  flex-basis: 16rem;
+}
+
+@container (max-width: 34rem) {
+  .withAction .content {
+    flex-basis: calc(100% - var(--space-7));
+  }
+
+  .action {
+    margin-inline-start: var(--space-6);
+  }
 }
 
 .info,
 .success {
   background: var(--accent-quiet);
-  border-color: var(--border-subtle);
 }
 
 .warning,
 .offline {
   background: var(--surface-sunken);
-  border-color: var(--border-strong);
 }
 
 .error {
   background: var(--danger-quiet);
-  border-color: var(--danger);
 }
 
 .error .kind,

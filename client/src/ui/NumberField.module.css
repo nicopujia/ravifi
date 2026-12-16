@@ -9,6 +9,8 @@
 
 .suffix {
   flex: none;
+  /* A fixed column, so the boxes of a list align whatever their unit is. */
+  inline-size: calc(var(--unit-width) - var(--space-2));
   font-size: var(--font-size-sm);
   color: var(--text-secondary);
 }

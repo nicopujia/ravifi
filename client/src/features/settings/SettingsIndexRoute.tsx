@@ -79,6 +79,7 @@ export default function SettingsIndexRoute(): ReactElement {
 
   return (
     <SettingsPage
+      isIndex
       title="Settings"
       lead={
         account === null ? undefined : (

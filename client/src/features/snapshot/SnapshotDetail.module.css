@@ -1,26 +1,50 @@
 /*
- * The detail view. The photograph is the largest thing on the page and everything else is quiet
- * around it (functional/08 § Information hierarchy). Notes are rendered Markdown, so the elements
- * are styled by tag; the sanitizer decides which tags can appear at all.
+ * The detail view. The photograph is the largest thing on the page: edge to edge on a phone, and
+ * as tall as the window beside its numbers on a wide screen. Notes are rendered Markdown, so the
+ * elements are styled by tag; the sanitizer decides which tags can appear at all.
  */
 
 .detail {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  inline-size: 100%;
-  max-inline-size: var(--measure);
-  margin-inline: auto;
 }
 
-.photo > * {
-  max-block-size: 75vh;
+.media {
+  margin-inline: calc(var(--gutter) * -1);
 }
 
-/* The header sizes its own bottom margin for sitting at the top of a page; here it sits inside a
-   flex column that already spaces its children, so the margin would double the gap. */
-.detail > header {
-  margin-block-end: 0;
+.media .photo {
+  border-radius: 0;
+}
+
+/* An entry without a photo does not hold a screen open for one. */
+.media .missing {
+  inline-size: auto;
+  margin-inline: var(--gutter);
+  aspect-ratio: auto;
+  min-block-size: 10rem;
+}
+
+.text {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.day {
+  font-size: var(--font-size-2xl);
+}
+
+.date {
+  color: var(--text-secondary);
 }
 
 .section {
@@ -31,6 +55,76 @@
 
 .sectionTitle {
   font-size: var(--font-size-lg);
+}
+
+.nothing {
+  color: var(--text-secondary);
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+/* --bp-md: the photograph on the left at its own shape, everything written on the right. */
+@media (min-width: 48rem) {
+  .detail {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    gap: var(--space-6);
+  }
+
+  .media {
+    margin-inline: 0;
+  }
+
+  .media .photo {
+    /* As wide as the column allows, but never taller than the window. The ratio token reads
+       "width / height", so multiplying by it turns a height into a width. */
+    inline-size: min(100%, calc((100dvh - 8rem) * var(--photo-ratio)));
+    border-radius: var(--radius-sm);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .media .missing {
+    margin-inline: 0;
+    aspect-ratio: 3 / 4;
+  }
+}
+
+@media (min-width: 72rem) {
+  .detail {
+    grid-template-columns: auto minmax(20rem, 1fr);
+    gap: var(--space-7);
+  }
+
+  .media {
+    inline-size: 36rem;
+  }
+
+  .media .photo {
+    margin-inline-start: 0;
+  }
+
+  .day {
+    font-size: var(--font-size-3xl);
+  }
+
+  .text dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .text dd {
+    font-size: var(--font-size-2xl);
+  }
 }
 
 .notes > * + * {
@@ -63,7 +157,7 @@
 }
 
 .notes code {
-  padding: var(--space-1);
+  padding: 0.1em 0.3em;
   border-radius: var(--radius-sm);
   background: var(--surface-sunken);
 }

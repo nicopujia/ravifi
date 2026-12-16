@@ -15,7 +15,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 /**
  * The one button. `quiet` is the default because almost every control in Ravifi is secondary;
- * `primary` is the single restrained accent, and `danger` appears only inside a confirmation
+ * `primary` is the one filled, ink-colored button of a view, and `danger` appears only inside a confirmation
  * dialog (architecture/11-visual-system.md § UI primitives).
  */
 export function Button({

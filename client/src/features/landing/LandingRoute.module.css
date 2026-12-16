@@ -1,41 +1,75 @@
-/* The landing page: one column of prose at reading measure, no decoration, nothing that competes
-   with the text. Every value here is a token (functional/06 § Public landing page). */
+/* The landing page: what Ravifi is and a drawn example of it, then plain sections of text with the
+   heading beside the words on a wide screen. Every value here is a token. */
 
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
-  inline-size: 100%;
-  max-inline-size: var(--measure);
-  margin-inline: auto;
+}
+
+.opening {
+  display: grid;
+  gap: var(--space-6);
 }
 
 .intro {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.title {
+  font-size: var(--font-size-2xl);
 }
 
 .lede {
-  color: var(--text-secondary);
   font-size: var(--font-size-lg);
-}
-
-/* Sign in and Create account are navigation, so they are links and look like links. */
-.accountNav {
-  padding-block-start: var(--space-1);
+  line-height: var(--line-height-snug);
 }
 
 .accountLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2);
   list-style: none;
-  padding: 0;
+}
+
+.accountLinks a {
+  display: inline-flex;
+  min-block-size: var(--touch-target);
+  align-items: center;
+  padding-inline: var(--space-4);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--control-bg);
+  color: var(--control-fg);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.accountLinks a:hover {
+  background: var(--control-bg-hover);
+}
+
+.accountLinks a:active {
+  background: var(--control-bg-active);
 }
 
 .section {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-5);
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.section h2 {
+  font-size: var(--font-size-lg);
+}
+
+.text {
   display: flex;
+  max-inline-size: var(--measure);
   flex-direction: column;
   gap: var(--space-3);
 }
@@ -43,8 +77,8 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding-inline-start: var(--space-5);
+  gap: var(--space-1);
+  padding-inline-start: var(--space-4);
   list-style: disc;
 }
 
@@ -53,7 +87,32 @@
 }
 
 .support {
-  padding-block-start: var(--space-2);
+  padding-block-start: var(--space-5);
   border-block-start: 1px solid var(--border-subtle);
   color: var(--text-secondary);
+}
+
+@media (min-width: 48rem) {
+  .opening {
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-7);
+    padding-block-end: var(--space-5);
+  }
+
+  .title {
+    font-size: var(--font-size-3xl);
+  }
+
+  .section {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--space-5);
+  }
+}
+
+@media (min-width: 72rem) {
+  .opening {
+    grid-template-columns: minmax(0, 32rem) 26rem;
+    justify-content: space-between;
+  }
 }

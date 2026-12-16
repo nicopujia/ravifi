@@ -307,7 +307,7 @@ function DeletionSection({ account }: { account: AccountDto }): ReactElement {
             value={usernameConfirmation}
             onChange={setUsernameConfirmation}
             autoComplete="off"
-            hint="It must match exactly, including capitalisation."
+            hint="It must match exactly, including capitalization."
           />
           {usernameConfirmation === '' || usernameMatches ? null : (
             <p className={styles.note}>

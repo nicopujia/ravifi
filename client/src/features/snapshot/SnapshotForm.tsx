@@ -74,12 +74,13 @@ import styles from './SnapshotForm.module.css';
 
 /** The test standards, as unobtrusive help beside their own field (§ Test standards). */
 const HINTS = {
-  weight: 'Kilograms. Decimals are fine, such as 82.4.',
-  pullUps: 'Maximum chest-to-bar repetitions from a dead hang, without kipping.',
-  pushUps: 'Maximum strict floor repetitions, chest to floor and full lockout.',
-  pistol: 'Maximum repetitions on this leg at full depth, hamstring reaching the calf.',
-  run: 'A 1 km time trial rather than the time from an arbitrary training run. Minutes and seconds, such as 4:30.',
-  notes: 'Optional. Markdown is kept as you write it: headings, lists, emphasis, quotes, code and links.',
+  weight: 'Decimals are fine, such as 82.4.',
+  pullUps: 'Chest to bar, from a dead hang, no kipping. Your maximum.',
+  pushUps: 'Chest to floor, full lockout. Your maximum.',
+  pistolLeft: 'Full depth, hamstring to calf. Your maximum.',
+  pistolRight: 'The same standard on the right leg.',
+  run: 'A time trial, not a training run. Minutes and seconds, such as 4:30.',
+  notes: 'Optional. Markdown works: headings, lists, emphasis, quotes, code, and links.',
 } as const;
 
 /** Matches `notes_too_long` in the shared validator, so the limit is reached, never exceeded. */
@@ -316,20 +317,22 @@ export function SnapshotForm({
           </Banner>
         ) : null}
 
-        <PhotoPicker
-          idPrefix={idPrefix}
-          existing={existing?.photo ?? null}
-          selected={photo}
-          onSelected={setPhoto}
-          onCleared={() => {
-            setPhoto(null);
-          }}
-          error={photoError ?? undefined}
-          onError={setPhotoError}
-          disabled={save.isPending}
-          dateLabel={dateLabel}
-          autoFocus={focus === 'photo'}
-        />
+        <div className={styles.photo}>
+          <PhotoPicker
+            idPrefix={idPrefix}
+            existing={existing?.photo ?? null}
+            selected={photo}
+            onSelected={setPhoto}
+            onCleared={() => {
+              setPhoto(null);
+            }}
+            error={photoError ?? undefined}
+            onError={setPhotoError}
+            disabled={save.isPending}
+            dateLabel={dateLabel}
+            autoFocus={focus === 'photo'}
+          />
+        </div>
 
         {/* One focusout listener for the whole entry area: leaving a field re-checks it without
             the kit's inputs having to carry a blur prop each. */}
@@ -376,11 +379,11 @@ export function SnapshotForm({
           <fieldset className={styles.group}>
             <legend className={styles.legend}>Measurements</legend>
             <p className={styles.note}>
-              Every measurement is optional. Leave a field blank when you did not test it that day,
-              and enter 0 only when you tested and managed none.
+              All optional. Blank means not tested. Enter 0 only if you tested and managed none.
             </p>
 
             <NumberField
+              layout="row"
               id={id('weight')}
               label="Weight"
               mode="decimal"
@@ -395,6 +398,7 @@ export function SnapshotForm({
             />
 
             <NumberField
+              layout="row"
               id={id('pull-ups')}
               label="Pull-ups"
               mode="integer"
@@ -409,6 +413,7 @@ export function SnapshotForm({
             />
 
             <NumberField
+              layout="row"
               id={id('push-ups')}
               label="Strict push-ups"
               mode="integer"
@@ -423,6 +428,7 @@ export function SnapshotForm({
             />
 
             <NumberField
+              layout="row"
               id={id('pistol-left')}
               label="Pistol squats, left"
               mode="integer"
@@ -431,12 +437,13 @@ export function SnapshotForm({
               onChange={(next) => {
                 setValue('pistolSquatsLeft', next);
               }}
-              hint={HINTS.pistol}
+              hint={HINTS.pistolLeft}
               error={fieldError('pistolSquatsLeft')}
               disabled={save.isPending}
             />
 
             <NumberField
+              layout="row"
               id={id('pistol-right')}
               label="Pistol squats, right"
               mode="integer"
@@ -445,16 +452,15 @@ export function SnapshotForm({
               onChange={(next) => {
                 setValue('pistolSquatsRight', next);
               }}
-              hint={HINTS.pistol}
+              hint={HINTS.pistolRight}
               error={fieldError('pistolSquatsRight')}
               disabled={save.isPending}
             />
 
-            {/* The distance is part of the test, not a value anyone enters: it is stated, and
-                there is no control for it (§ Numeric input and validation). */}
-            <p className={styles.note}>The run distance is fixed at 1 km.</p>
-
+            {/* The distance is part of the test and of the label, not a value anyone enters
+                (§ Numeric input and validation). */}
             <TimeField
+              layout="row"
               id={id('run')}
               label="1 km run time"
               value={values.runSeconds}

@@ -39,9 +39,15 @@ export function Photo({ src, width, height, alt, sizes, className, loading = 'la
 }
 
 /** The clear, calm placeholder an imported photo-less snapshot shows. */
-export function MissingPhoto({ label = 'No photo' }: { label?: string }): ReactElement {
+export function MissingPhoto({
+  label = 'No photo',
+  className,
+}: {
+  label?: string;
+  className?: string;
+}): ReactElement {
   return (
-    <div className={cx(styles.frame, styles.missing)}>
+    <div className={cx(styles.frame, styles.missing, className)}>
       <ImageIcon size={24} />
       <p className={styles.missingLabel}>{label}</p>
     </div>
