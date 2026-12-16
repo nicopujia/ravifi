@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="113" fill="#d6dad8"/>
-  <!-- A raven that is also an R: the stem is its back, the bowl its head and beak, the leg its breast. -->
-  <path d="M96 384V184A104 104 0 0 1 200 80Q256 80 296 108A164 164 0 0 1 456 248Q376 224 304 248L352 312L320 308L384 384H272L192 256V384Z" fill="#121716"/>
-  <circle cx="240" cy="176" r="20" fill="#fff"/>
+  <!-- A raven's head, looking up. -->
+  <path d="M435 136C405 96 352 82 295 96C256 106 222 113 185 118C122 127 78 178 78 246C78 322 128 385 202 421C200 401 204 385 214 371C230 389 252 403 280 411C272 387 272 367 285 346C306 354 327 359 353 353C341 322 334 286 335 244C370 221 398 190 407 151C360 163 312 185 259 217C305 170 352 139 400 126C412 123 425 127 435 136Z" fill="#121716"/>
+  <circle cx="208" cy="176" r="18" fill="#fff"/>
 </svg>
