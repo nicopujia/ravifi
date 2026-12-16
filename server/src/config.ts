@@ -19,7 +19,10 @@ export class ConfigError extends Error {
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
-/** Defaults are exactly the table in `architecture/05-server-runtime.md` § Configuration. */
+/**
+ * Defaults are exactly the table in `architecture/05-server-runtime.md` § Configuration. The two
+ * `RAVIFI_ADMIN_*` settings are an operator option outside that table.
+ */
 const envSchema = z.object({
   RAVIFI_ENV: z.enum(['development', 'test', 'production']).default('development'),
   RAVIFI_HOST: z.string().min(1).default('127.0.0.1'),
@@ -37,6 +40,23 @@ const envSchema = z.object({
   RAVIFI_MAX_IMPORT_BYTES: z.coerce.number().int().positive().default(536_870_912),
   RAVIFI_SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
   RAVIFI_LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  RAVIFI_ADMIN_VERIFY_URL: z
+    .string()
+    .url()
+    .startsWith('http://', 'Must be an http:// URL')
+    .optional(),
+  RAVIFI_ADMIN_ACCOUNT_ID: z.string().min(1).optional(),
+});
+
+/** Half of the admin sign-in option is a mistake, never a quieter way to turn it off. */
+const checkedEnvSchema = envSchema.superRefine((env, ctx) => {
+  const { RAVIFI_ADMIN_VERIFY_URL: url, RAVIFI_ADMIN_ACCOUNT_ID: id } = env;
+  if ((url === undefined) === (id === undefined)) return;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: [url === undefined ? 'RAVIFI_ADMIN_VERIFY_URL' : 'RAVIFI_ADMIN_ACCOUNT_ID'],
+    message: 'RAVIFI_ADMIN_VERIFY_URL and RAVIFI_ADMIN_ACCOUNT_ID must be set together',
+  });
 });
 
 /** An empty string is an absent variable, not a value that should coerce to `0` or `''`. */
@@ -62,7 +82,7 @@ function absolute(path: string): string {
  * variable at once, so an operator fixes one env file rather than restarting per mistake.
  */
 export function loadConfig(env: Record<string, string | undefined> = process.env): Config {
-  const parsed = envSchema.safeParse(present(env));
+  const parsed = checkedEnvSchema.safeParse(present(env));
   if (!parsed.success) {
     const lines = parsed.error.issues.map((issue) => {
       const name = issue.path.join('.') || '(root)';
@@ -71,6 +91,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError(`invalid Ravifi configuration:\n${lines.join('\n')}`);
   }
   const raw = parsed.data;
+  const { RAVIFI_ADMIN_VERIFY_URL: verifyUrl, RAVIFI_ADMIN_ACCOUNT_ID: accountId } = raw;
   return {
     env: raw.RAVIFI_ENV,
     host: raw.RAVIFI_HOST,
@@ -88,6 +109,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     maxImportBytes: raw.RAVIFI_MAX_IMPORT_BYTES,
     sessionTtlDays: raw.RAVIFI_SESSION_TTL_DAYS,
     logLevel: raw.RAVIFI_LOG_LEVEL,
+    adminSignIn: verifyUrl && accountId ? { verifyUrl, accountId } : null,
   };
 }
 
@@ -113,6 +135,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     maxImportBytes: 536_870_912,
     sessionTtlDays: 30,
     logLevel: 'silent',
+    adminSignIn: null,
   };
   return { ...base, ...overrides };
 }

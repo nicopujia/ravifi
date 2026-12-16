@@ -73,6 +73,17 @@ npm run test:e2e     # Playwright; builds first, then drives a real browser
 npm run lint
 ```
 
+Two optional settings let one person who already has their own login service skip the sign-in form.
+Set both or neither; without them the feature does not exist.
+
+- `RAVIFI_ADMIN_VERIFY_URL`: an `http://` address that answers `204` when the `__Secure-pujia_sso`
+  cookie it is sent belongs to that person. Any other answer means no. Keep it on the same machine.
+- `RAVIFI_ADMIN_ACCOUNT_ID`: the id of their verified Ravifi account, as printed by
+  `npm run admin -- list-accounts`.
+
+Opening `/api/auth/admin` then signs that person in to that account, and sends anyone else to the
+sign-in page.
+
 `npm run admin` exposes account maintenance (verify an address, delete an account).
 
 ## Deploying

@@ -33,6 +33,14 @@ export interface IdGenerator {
   ulid(): string;
 }
 
+/** The operator's admin sign-in, an option outside the spec; see `services/admin-sign-in.ts`. */
+export interface AdminSignInConfig {
+  /** Answers `204` when the pass it is sent belongs to the operator. */
+  verifyUrl: string;
+  /** An id rather than a username, because usernames can change hands. */
+  accountId: string;
+}
+
 /** Validated process configuration; see `config.ts` and the table in `architecture/05`. */
 export interface Config {
   env: 'development' | 'test' | 'production';
@@ -51,6 +59,8 @@ export interface Config {
   maxImportBytes: number;
   sessionTtlDays: number;
   logLevel: string;
+  /** `null` when the option is off, which is the default. */
+  adminSignIn: AdminSignInConfig | null;
 }
 
 /** The four transactional messages of `functional/02` § Registration and verification. */

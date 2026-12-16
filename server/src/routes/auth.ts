@@ -15,8 +15,10 @@ import {
   signInSchema,
 } from '@ravifi/shared';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import { ADMIN_PASS_COOKIE } from '../lib/admin-check.js';
 import { DomainError } from '../lib/errors.js';
 import { createAccountService } from '../services/account.js';
+import { createAdminSignInService } from '../services/admin-sign-in.js';
 import { createAuthService } from '../services/auth.js';
 
 const MINUTE = 60 * 1000;
@@ -34,6 +36,8 @@ const LIMITS = {
   resetPerIp: { max: 10, timeWindow: HOUR },
   resetPerEmail: { max: 3, timeWindow: HOUR },
   resendPerAccount: { max: 3, timeWindow: HOUR },
+  /** Not in that table, because the route is not in the spec. */
+  adminPerIp: { max: 30, timeWindow: 15 * MINUTE },
 } as const;
 
 /**
@@ -177,6 +181,33 @@ const authRoutes: FastifyPluginAsync = async (app) => {
     await app.issueSession(reply, result.accountId);
     return reply.status(200).send({ account: result.account });
   });
+
+  /**
+   * An operator option outside the specification: a link on the operator's admin site opens this
+   * page, and a browser signed in there arrives on the timeline without a second sign-in. Anyone
+   * else is sent to the ordinary sign-in page with their session, if any, untouched.
+   *
+   * It is a `GET` that can start a session, so the CSRF gate does not cover it. The most another
+   * site can do by opening it is sign the operator in to their own account. It reads nothing but
+   * cookies, so a visitor cannot choose the account or where the redirect goes.
+   */
+  const { adminSignIn: settings } = app.deps.config;
+  if (settings !== null) {
+    const adminSignIn = createAdminSignInService(app.deps, settings);
+    app.get(
+      '/auth/admin',
+      { config: { rateLimit: { ...LIMITS.adminPerIp, errorResponseBuilder: rateLimitError } } },
+      async (request, reply) => {
+        const accountId = await adminSignIn.authorize(
+          request.account,
+          request.cookies[ADMIN_PASS_COOKIE],
+        );
+        if (accountId === null) return reply.redirect('/sign-in');
+        if (request.account?.id !== accountId) await app.issueSession(reply, accountId);
+        return reply.redirect('/timeline');
+      },
+    );
+  }
 };
 
 export default authRoutes;
