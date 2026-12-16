@@ -40,7 +40,7 @@ const CACHE_PREFIX = 'ravifi-precache-';
 /** The document every client route is served from, and the offline fallback for navigations. */
 const SHELL_URL = new URL('index.html', self.location.href).href;
 
-const NOTIFICATION_ICON = '/icons/icon-192.png';
+const NOTIFICATION_ICON = '/icons/raven-192.png';
 
 /* ------------------------------------------------------------------ *
  * Precache
