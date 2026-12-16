@@ -267,6 +267,14 @@ describe('hasPoints', () => {
 });
 
 describe('separateLabelRows', () => {
+  it('ends when two lines finish on the same value, whatever the rounding', () => {
+    // At this height `y + gap - y` rounds to less than `gap`, which once looped forever.
+    const y = 138.933078906185;
+    const gap = 15.6;
+    expect(y + gap - y).toBeLessThan(gap);
+    expect(separateLabelRows([y, y], gap)).toEqual([y, y + gap]);
+  });
+
   it('leaves labels alone when they are already clear of each other', () => {
     expect(separateLabelRows([10, 40, 80], 14)).toEqual([10, 40, 80]);
   });

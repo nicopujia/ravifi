@@ -323,7 +323,9 @@ export function separateLabelRows(
     while (collided) {
       collided = false;
       for (const other of placed) {
-        if (Math.abs(candidate - other) < minGap) {
+        // The tolerance is what ends the loop: `other + minGap - other` can round to just under
+        // `minGap`, and the label would then be moved to the same place forever.
+        if (Math.abs(candidate - other) < minGap - EPSILON) {
           candidate = other + minGap;
           collided = true;
         }
