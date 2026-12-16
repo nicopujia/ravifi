@@ -158,6 +158,15 @@ export const snapshotInputSchema: z.ZodType<SnapshotInput> = z.object({
   notesMarkdown: notesField,
 });
 
+/**
+ * A snapshot with no photo, no measurement and no note records nothing, so it is never saved. A
+ * tested zero is a measurement.
+ */
+export function isEmptySnapshot(input: SnapshotInput, hasPhoto: boolean): boolean {
+  const { date: _date, ...recorded } = input;
+  return !hasPhoto && Object.values(recorded).every((value) => value === null);
+}
+
 /** The raw string values a browser form yields, one per snapshot input field. */
 export interface SnapshotFormValues {
   date: string;

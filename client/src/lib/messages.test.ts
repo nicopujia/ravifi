@@ -141,7 +141,7 @@ describe('messageForApiError', () => {
 
   it('never renders the server sentence it was given', () => {
     const message = messageForApiError(
-      new ApiError({ status: 409, code: 'photo_required', message: 'raw server prose' }),
+      new ApiError({ status: 409, code: 'snapshot_empty', message: 'raw server prose' }),
     );
     expect(message).not.toContain('raw server prose');
   });

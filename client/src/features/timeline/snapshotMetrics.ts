@@ -35,7 +35,7 @@ export const METRIC_LABELS: Record<MetricKey, string> = {
 
 /**
  * Every measurement this snapshot actually holds, in the fixed metric order. The returned array
- * is empty when nothing was tested, which is a legitimate snapshot: a photo and a date are enough.
+ * is empty when nothing was tested, which is a legitimate snapshot: a photo or a note is enough.
  */
 export function filledMetrics(snapshot: SnapshotDto): StatProps[] {
   const items: StatProps[] = [];

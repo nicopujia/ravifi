@@ -75,20 +75,15 @@ test.describe('registration through the first snapshot', () => {
     await expect(page).toHaveURL(/\/timeline/);
     await expect(page.getByRole('heading', { name: 'Timeline', level: 1 })).toBeVisible();
 
-    // The empty state explains that the first snapshot begins the journal — and it must not
-    // contradict the rule the very next screen enforces: `functional/03` § Snapshot fields and
-    // blank semantics requires a photo for every new snapshot, so this first copy a
-    // new owner reads cannot say the date is the only requirement.
+    // The empty state explains that the first snapshot begins the journal, and says the same thing the
+    // next screen does: no single part of it is required.
     const emptyState = page.getByText(/The first snapshot begins the journal/i);
     await expect(emptyState).toBeVisible();
-    await expect(emptyState).toHaveText(/photo and the date are required/i);
-    await expect(emptyState).not.toHaveText(/nothing is required except the date/i);
+    await expect(emptyState).toHaveText(/any one of them is enough/i);
 
-    // The photo is required and is the first part of the form
-    // (`functional/03` § Photo selection and processing).
     await page.goto('/snapshots/new');
     await expect(
-      page.getByText(/A photo is required before this snapshot can be saved/i),
+      page.getByText(/any one of them is enough/i),
     ).toBeVisible();
 
     await createSnapshot(page, {

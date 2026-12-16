@@ -142,8 +142,9 @@ test.describe('the progress views', () => {
 });
 
 /**
- * An entry without a photo can only come from an import. The import screen has its own tests, so
- * the file goes straight to the API, from the signed-in browser's own session.
+ * Entries without a photo, through an import because it is the quickest way to make several. The
+ * import screen has its own tests, so the file goes straight to the API, from the signed-in
+ * browser's own session.
  */
 async function importWithoutPhoto(
   page: Page,
@@ -216,12 +217,12 @@ test('an entry without a photo can be edited without one, and given one later', 
   // Numbers alone save, and the result is the entry's own page, still without a photo.
   await page.goto('/snapshots/2026-07-04');
   await main.getByRole('link', { name: 'Edit' }).click();
-  await expect(page.getByText('You can add one, or save without it.')).toBeVisible();
+  await expect(page.getByText('Add one, or save only your numbers or a note.')).toBeVisible();
   await page.getByLabel('Weight').fill('70.9');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await page.waitForURL(/\/snapshots\/2026-07-04$/);
   await expect(measurements).toContainText('70.9 kg');
-  await expect(main.getByText(/^No photo\./)).toBeVisible();
+  await expect(main.locator('img')).toHaveCount(0);
   await page.goto('/charts');
   await expect(main.getByText('1 entry without a photo')).toBeVisible();
 
@@ -232,7 +233,7 @@ test('an entry without a photo can be edited without one, and given one later', 
   await library.setInputFiles(await fixturePhotoPath(900, 1200, 4));
   await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove this photo' }).click();
-  await expect(page.getByText('You can add one, or save without it.')).toBeVisible();
+  await expect(page.getByText('Add one, or save only your numbers or a note.')).toBeVisible();
   await library.setInputFiles(await fixturePhotoPath(900, 1200, 4));
   await page.getByRole('button', { name: 'Save changes' }).click();
 

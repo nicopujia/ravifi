@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactElement } from 'react';
 import styles from './Photo.module.css';
 import { cx } from './cx';
-import { ImageIcon } from './icons';
 
 export interface PhotoProps {
   src: string;
@@ -34,22 +33,6 @@ export function Photo({ src, width, height, alt, sizes, className, loading = 'la
         loading={loading}
         decoding="async"
       />
-    </div>
-  );
-}
-
-/** The clear, calm placeholder an imported photo-less snapshot shows. */
-export function MissingPhoto({
-  label = 'No photo',
-  className,
-}: {
-  label?: string;
-  className?: string;
-}): ReactElement {
-  return (
-    <div className={cx(styles.frame, styles.missing, className)}>
-      <ImageIcon size={24} />
-      <p className={styles.missingLabel}>{label}</p>
     </div>
   );
 }

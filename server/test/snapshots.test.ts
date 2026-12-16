@@ -183,19 +183,47 @@ describe('POST /api/snapshots', () => {
     expect(row.push_ups).toBeNull();
   });
 
-  it('requires a photo on an interactive create', async () => {
+  it('creates a snapshot from a weight alone, with or without an empty photo part', async () => {
     const { t, account } = await setUp();
 
-    const missing = await save(t, account, 'POST', '/api/snapshots', {});
-    expect(missing.statusCode).toBe(409);
-    expect(body<ApiErrorBody>(missing.payload).error.code).toBe('photo_required');
+    for (const [date, photo] of [
+      ['2025-03-01', undefined],
+      // An untouched file input sends an empty part; that is still "no photo".
+      ['2025-03-02', null],
+    ] as const) {
+      const response = await save(t, account, 'POST', '/api/snapshots', {
+        payload: input({ date, weightKg: '82.4' }),
+        photo,
+      });
+      expect(response.statusCode).toBe(201);
+      const { snapshot } = body<SnapshotResponse>(response.payload);
+      expect(snapshot.photo).toBeNull();
+      expect(snapshot.weightKg).toBe('82.4');
+    }
+  });
 
-    // An untouched file input sends an empty part; that is still "no photo".
-    const empty = await save(t, account, 'POST', '/api/snapshots', { photo: null });
-    expect(empty.statusCode).toBe(409);
-    expect(body<ApiErrorBody>(empty.payload).error.code).toBe('photo_required');
+  it('accepts a tested zero or a note alone, and refuses a snapshot that records nothing', async () => {
+    const { t, account } = await setUp();
+    const post = (payload: object) => save(t, account, 'POST', '/api/snapshots', { payload });
 
-    expect(t.deps.repos.snapshots.listDates(account.id)).toEqual([]);
+    expect((await post(input({ date: '2025-03-01', pullUps: 0 }))).statusCode).toBe(201);
+    expect((await post(input({ date: '2025-03-02', notesMarkdown: 'Rest.' }))).statusCode).toBe(201);
+
+    const nothing = await post(input({ date: '2025-03-03' }));
+    expect(nothing.statusCode).toBe(409);
+    expect(body<ApiErrorBody>(nothing.payload).error.code).toBe('snapshot_empty');
+    expect(t.deps.repos.snapshots.listDates(account.id)).not.toContain('2025-03-03');
+  });
+
+  it('refuses an edit that would leave a photo-less snapshot with nothing in it', async () => {
+    const { t, account } = await setUp();
+    const seeded = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: false });
+    const path = `/api/snapshots/${seeded.id}`;
+    const payload = input({ date: '2025-01-09' });
+
+    const emptied = await save(t, account, 'PATCH', path, { payload });
+    expect(emptied.statusCode).toBe(409);
+    expect(body<ApiErrorBody>(emptied.payload).error.code).toBe('snapshot_empty');
   });
 
   it('accepts any calendar date and rejects a date that does not exist', async () => {

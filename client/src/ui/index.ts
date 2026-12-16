@@ -51,7 +51,7 @@ export type { EmptyStateProps } from './EmptyState';
 export { Card } from './Card';
 export type { CardProps } from './Card';
 
-export { MissingPhoto, Photo } from './Photo';
+export { Photo } from './Photo';
 export type { PhotoProps } from './Photo';
 
 export { Spinner } from './Spinner';

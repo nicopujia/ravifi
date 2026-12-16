@@ -18,14 +18,6 @@
   border-radius: 0;
 }
 
-/* An entry without a photo does not hold a screen open for one. */
-.media .missing {
-  inline-size: auto;
-  margin-inline: var(--gutter);
-  aspect-ratio: auto;
-  min-block-size: 10rem;
-}
-
 .text {
   display: flex;
   min-inline-size: 0;
@@ -67,7 +59,8 @@
 
 /* --bp-md: the photograph on the left at its own shape, everything written on the right. */
 @media (min-width: 48rem) {
-  .detail {
+  /* An entry without a photo is one column of writing, with no space held open for a picture. */
+  .detail:has(> .media) {
     display: grid;
     align-items: start;
     grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
@@ -89,15 +82,10 @@
     display: flex;
     flex-wrap: wrap;
   }
-
-  .media .missing {
-    margin-inline: 0;
-    aspect-ratio: 3 / 4;
-  }
 }
 
 @media (min-width: 72rem) {
-  .detail {
+  .detail:has(> .media) {
     grid-template-columns: auto minmax(20rem, 1fr);
     gap: var(--space-7);
   }

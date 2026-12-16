@@ -187,7 +187,7 @@ describe('a public profile publishes the read-only product', () => {
   it('keeps the photo-less snapshot fully readable rather than hiding it', () => {
     expect(detail).toContain(formatCalendarDateLong('2026-01-10'));
     expect(detail).toContain('78 kg');
-    expect(detail).toContain('No photo');
+    expect(detail).not.toContain('<img');
   });
 
   it('publishes the comparison with its selectors and its deltas', () => {

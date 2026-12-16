@@ -69,7 +69,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   /* -- snapshot save (multipart parts) ------------------------------- */
   payload_required: 'The snapshot data did not reach the server. Try saving again.',
   payload_invalid: 'The snapshot data could not be read. Try saving again.',
-  photo_required: 'Add a photo before saving this snapshot.',
   not_found: 'That item no longer exists.',
 
   /* -- notifications ------------------------------------------------- */
@@ -135,7 +134,7 @@ const API_MESSAGES: Record<ApiErrorCode, string> = {
   invalid_credentials: 'That email and password combination is not correct.',
   invalid_token: 'That link is invalid or has expired. Request a new one.',
   snapshot_date_conflict: 'A snapshot already exists for that date.',
-  photo_required: 'This snapshot needs a photo before it can be saved.',
+  snapshot_empty: 'Add a photo, a measurement, or a note before saving.',
   photo_unprocessable: 'That image could not be processed. Choose a different photo.',
   import_file_invalid: 'That file is not a valid Ravifi export.',
   import_staging_expired: 'This import preview expired. Upload the file again.',

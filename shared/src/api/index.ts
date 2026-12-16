@@ -22,7 +22,7 @@ export type ApiErrorCode =
   | 'invalid_credentials'
   | 'invalid_token'
   | 'snapshot_date_conflict'
-  | 'photo_required'
+  | 'snapshot_empty'
   | 'photo_unprocessable'
   | 'import_file_invalid'
   | 'import_staging_expired'
@@ -52,7 +52,7 @@ export const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'invalid_credentials',
   'invalid_token',
   'snapshot_date_conflict',
-  'photo_required',
+  'snapshot_empty',
   'photo_unprocessable',
   'import_file_invalid',
   'import_staging_expired',
@@ -82,7 +82,7 @@ export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   username_taken: 409,
   email_taken: 409,
   snapshot_date_conflict: 409,
-  photo_required: 409,
+  snapshot_empty: 409,
   import_staging_expired: 409,
   payload_too_large: 413,
   photo_unprocessable: 422,

@@ -151,10 +151,9 @@ Exporting a journal and importing that archive into a verified account with no s
 every snapshot date; every measurement and blank; tested zeroes; the Markdown source of notes; which
 snapshots have photos; and the photos themselves.
 
-## Snapshots imported without a photo
+## Snapshots without a photo
 
-Creating a snapshot in the app always requires a photo. Import is the one exception: it can create a
-snapshot with no photo.
+A snapshot needs no photo, in the app or in an import.
 
 You can view it, edit it, chart it, export it, and delete it. It is listed under the charts. The
 timeline and comparison show only snapshots with a photo, so it joins them once you add one.

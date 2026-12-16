@@ -2,7 +2,7 @@
  * Which entries belong to the photo views.
  *
  * Timeline and Compare are about photographs, so they hold only the entries that have one. An entry
- * without a photo, which only an import can create, still counts in Charts and is listed there.
+ * without a photo still counts in Charts and is listed there.
  */
 
 import type { PhotoDto, SnapshotDto } from '@ravifi/shared';

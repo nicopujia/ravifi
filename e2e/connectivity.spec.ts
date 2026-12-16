@@ -38,7 +38,7 @@ test.describe('connectivity', () => {
         .nth(1)
         .setInputFiles(await fixturePhotoPath(800, 1000, 7));
       // The picker decodes and re-encodes through a canvas, so wait for the selection to be ready
-      // rather than for a duration; without it the submit would be refused for a missing photo.
+      // rather than for a duration; without it the save would go out with no photo.
       await expect(page.getByText(/new photo ready/i)).toBeVisible();
 
       await page.getByLabel('Snapshot date').fill('2026-04-04');

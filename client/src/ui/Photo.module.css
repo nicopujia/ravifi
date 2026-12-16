@@ -18,22 +18,3 @@
   block-size: 100%;
   object-fit: contain;
 }
-
-/* The no-photo state: the same box, said in words. Never a broken image, never hidden. */
-.missing {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  background: none;
-  border: 1px dashed var(--border-strong);
-  color: var(--text-secondary);
-  text-align: center;
-  padding: var(--space-4);
-}
-
-.missingLabel {
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-normal);
-}

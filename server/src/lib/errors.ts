@@ -28,7 +28,7 @@ const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   invalid_credentials: 'That email and password combination is not correct.',
   invalid_token: 'That link is invalid or has expired.',
   snapshot_date_conflict: 'A snapshot already exists for that date.',
-  photo_required: 'This snapshot needs a photo before it can be saved.',
+  snapshot_empty: 'Add a photo, a measurement, or a note before saving.',
   photo_unprocessable: 'That image could not be processed.',
   import_file_invalid: 'That file is not a valid Ravifi export.',
   import_staging_expired: 'The import preview expired. Upload the file again.',

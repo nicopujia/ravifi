@@ -73,7 +73,6 @@ describe('kit surface', () => {
       'EmptyState',
       'Card',
       'Photo',
-      'MissingPhoto',
       'Spinner',
       'VisuallyHidden',
       'Tabs',
@@ -338,13 +337,6 @@ describe('rendered accessibility contract', () => {
       createElement(kit.Photo, { src: '/api/photos/2', width: 1600, height: 1200, alt: 'Day 13' }),
     );
     expect(landscape).toContain('--photo-ratio:1600 / 1200');
-  });
-
-  it('renders the no-photo state as visible text', () => {
-    expect(render(createElement(kit.MissingPhoto, {}))).toContain('No photo');
-    expect(render(createElement(kit.MissingPhoto, { label: 'Imported without a photo' }))).toContain(
-      'Imported without a photo',
-    );
   });
 
   it('renders only the measurements it is given', () => {

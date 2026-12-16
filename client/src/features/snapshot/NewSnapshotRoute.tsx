@@ -19,7 +19,7 @@ function NewSnapshot(): ReactElement {
     <>
       <SnapshotHeader title="New snapshot">
         <p>
-          A photo and a date make a snapshot. Everything else is what you tested that day.
+          A photo, your weight, a test result, or a note: any one of them is enough.
         </p>
       </SnapshotHeader>
       <SnapshotForm snapshots={snapshots} existing={null} />

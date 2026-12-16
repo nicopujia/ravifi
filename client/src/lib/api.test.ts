@@ -121,7 +121,7 @@ describe('codeForStatus', () => {
 describe('the two error types', () => {
   it('are distinguishable, because the UI renders them differently', () => {
     const network = new NetworkError();
-    const api = new ApiError({ status: 409, code: 'photo_required', message: 'x' });
+    const api = new ApiError({ status: 409, code: 'snapshot_empty', message: 'x' });
 
     expect(network).toBeInstanceOf(NetworkError);
     expect(network).not.toBeInstanceOf(ApiError);

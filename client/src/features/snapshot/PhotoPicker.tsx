@@ -27,8 +27,6 @@ import styles from './PhotoPicker.module.css';
 export interface PhotoPickerProps {
   /** Ids inside this section are derived from this, so two forms on one page cannot collide. */
   idPrefix: string;
-  /** A new snapshot needs a photo; an edit can be saved without one. */
-  required: boolean;
   /** The photo already stored on the snapshot being edited, or `null`. */
   existing: PhotoDto | null;
   /** The photo chosen in this session and not yet saved, or `null`. */
@@ -50,7 +48,6 @@ const GENERIC_FAILURE = 'That image could not be processed. Choose a different p
 
 export function PhotoPicker({
   idPrefix,
-  required,
   existing,
   selected,
   onSelected,
@@ -106,9 +103,7 @@ export function PhotoPicker({
   } else if (existing !== null) {
     status = 'This is the stored photo. Choosing a new one replaces it when you save.';
   } else {
-    status = required
-      ? 'A photo is required before this snapshot can be saved.'
-      : 'This snapshot has no photo. You can add one, or save without it.';
+    status = 'Add one, or save only your numbers or a note.';
   }
 
   return (
@@ -120,13 +115,11 @@ export function PhotoPicker({
     >
       <legend className={styles.legend}>
         Photo
-        <span className={styles.requirement}>
-          {required ? ' (required)' : existing === null ? ' (optional)' : null}
-        </span>
+        {existing === null ? <span className={styles.requirement}> (optional)</span> : null}
       </legend>
 
-      {/* With no photo yet there is no empty print to scroll past: one short dashed box says whether
-          one is needed and holds the two ways to add it. */}
+      {/* With no photo yet there is no empty print to scroll past: one short dashed box says it
+          can be left out and holds the two ways to add it. */}
       <div className={hasPhoto ? styles.filled : styles.blank}>
         {selected ? (
           <Photo
@@ -185,7 +178,7 @@ export function PhotoPicker({
             <ImageIcon size={18} />
             Choose from library
           </Button>
-          {selected && !required ? (
+          {selected ? (
             <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
               {existing === null ? 'Remove this photo' : 'Keep the stored photo'}
             </Button>

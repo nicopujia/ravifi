@@ -2,7 +2,7 @@
  * One snapshot, as it is read (`functional/03-snapshots.md` § Viewing, editing, and deleting).
  *
  * The order is the product's information hierarchy, and the JSX order IS that order: the
- * photograph first, then the calendar date, then the measurements that were
+ * photograph first when there is one, then the calendar date, then the measurements that were
  * actually taken, then the notes and the secondary actions
  * (`functional/04-progress-views.md` § Snapshot detail, `functional/08` § Information hierarchy).
  *
@@ -14,7 +14,7 @@
 import { useMemo } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import type { SnapshotDto } from '@ravifi/shared';
-import { MissingPhoto, Photo, StatList } from '../../ui';
+import { Photo, StatList } from '../../ui';
 import { formatCalendarDateLong } from '../../lib/format';
 import { renderMarkdown } from '../../lib/markdown';
 import { filledMetrics } from '../timeline/snapshotMetrics';
@@ -39,13 +39,8 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
 
   return (
     <article className={styles.detail}>
-      <div className={styles.media}>
-        {snapshot.photo === null ? (
-          <MissingPhoto
-            className={styles.missing}
-            label="No photo. This entry came from an import."
-          />
-        ) : (
+      {snapshot.photo === null ? null : (
+        <div className={styles.media}>
           <Photo
             className={styles.photo}
             src={snapshot.photo.url}
@@ -54,8 +49,8 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
             alt={`Progress photo from ${dateLabel}`}
             loading="eager"
           />
-        )}
-      </div>
+        </div>
+      )}
 
       <div className={styles.text}>
         <header className={styles.heading}>
@@ -68,7 +63,7 @@ export function SnapshotDetail({ snapshot, actions }: SnapshotDetailProps): Reac
           </h2>
           {stats.length === 0 ? (
             <p className={styles.nothing}>
-              Nothing was measured on this day. A photo and a date are a complete entry.
+              Nothing was measured on this day.
             </p>
           ) : (
             <StatList items={stats} />

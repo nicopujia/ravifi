@@ -7,8 +7,8 @@
  *
  * The snapshot form, from `functional/03-snapshots.md`:
  *
- * - § Photo selection and processing — a photo is required for a new snapshot, and its
- *   absence is reported about the photo specifically rather than as a generic form failure.
+ * - A photo is optional: a weight alone is a snapshot, and only an entry with nothing in it is
+ *   refused.
  * - § Explicit save and unsaved changes — a dirty form warns before the router takes the person
  *   somewhere else, and answering "keep editing" (Escape) leaves every entered value in place.
  * - § Snapshot fields and blank semantics — a blank metric is stored and displayed as missing,
@@ -54,30 +54,29 @@ test.describe('the snapshot form', () => {
     await expect(page).toHaveURL(/\/snapshots\/2019-05-06$/);
   });
 
-  test('will not save without a photo, and says so about the photo specifically', async ({
+  test('saves a weight with no photo, and refuses only an entry with nothing in it', async ({
     page,
   }) => {
     await page.goto('/snapshots/new');
     await page.getByLabel('Snapshot date').fill('2026-02-02');
-    await page.getByLabel('Weight').fill('70');
     await page.getByRole('button', { name: 'Save snapshot' }).click();
 
-    // Still on the form, and the complaint names the photo rather than the form as a whole.
+    // Still on the form, and the complaint goes away once there is something to save.
     await expect(page).toHaveURL(/\/snapshots\/new/);
-    const photoError = page.getByRole('alert').filter({ hasText: /photo/i });
-    await expect(photoError).toBeVisible();
-    await expect(photoError).toHaveText(/Add a photo before saving this snapshot\./);
-
-    // § Numeric input and validation: a rejection never erases what was already entered.
-    await expect(page.getByLabel('Weight')).toHaveValue('70');
+    const complaint = page.getByRole('alert').filter({ hasText: 'There is nothing to save yet' });
+    await expect(complaint).toBeInViewport();
+    await page.getByLabel('Weight').fill('70');
+    await expect(complaint).toHaveCount(0);
     await expect(page.getByLabel('Snapshot date')).toHaveValue('2026-02-02');
 
-    // Choosing a photo answers the complaint, and the same submission then goes through.
-    await libraryInput(page).setInputFiles(await fixturePhotoPath(900, 1200, 3));
-    await expect(page.getByText('New photo ready. It is stored when you save.')).toBeVisible();
-    await expect(photoError).toHaveCount(0);
     await page.getByRole('button', { name: 'Save snapshot' }).click();
     await page.waitForURL(/\/snapshots\/2026-02-02$/, { timeout: 20_000 });
+    await expect(page.getByText('70 kg')).toBeVisible();
+    await expect(page.locator('main img')).toHaveCount(0);
+
+    // It counts in the charts, and waits under them for a photo.
+    await page.goto('/charts');
+    await expect(page.getByText('1 entry without a photo')).toBeVisible();
   });
 
   test('warns before discarding unsaved changes', async ({ page }) => {

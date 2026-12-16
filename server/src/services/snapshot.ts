@@ -4,10 +4,9 @@
  *
  * Four rules are load-bearing here and are asserted by `server/test/snapshots.test.ts`:
  *
- * 1. **A photo is required to create** a snapshot here; import is the sole exception and it does not
- *    come through this module (`functional/03` § Snapshot fields). An edit never requires one: a
- *    snapshot keeps the photo it has unless a new one arrives, and one without a photo can be
- *    saved without it.
+ * 1. **A snapshot records something**: a photo, a measurement or a note, and any one of them is
+ *    enough, for a create and for an edit alike. An edit keeps the photo the snapshot has unless a
+ *    new one arrives.
  * 2. **One snapshot per date, never merged.** A taken date is `snapshot_date_conflict` carrying
  *    the occupying snapshot, for a create and for a move alike (`functional/03` § Date behavior).
  * 3. **Blank is `null`, a tested zero is `0`.** Nothing here substitutes one for the other; the
@@ -19,7 +18,7 @@
  * No Fastify type appears here (`architecture/05-server-runtime.md` § Layering rules).
  */
 
-import type { SnapshotDto, SnapshotInput } from '@ravifi/shared';
+import { isEmptySnapshot, type SnapshotDto, type SnapshotInput } from '@ravifi/shared';
 import { DomainError } from '../lib/errors.js';
 import type { PhotoRecord } from '../repositories/index.js';
 import type { Deps, ProcessedImage } from '../types.js';
@@ -132,16 +131,16 @@ export function createSnapshotService(deps: Deps): SnapshotService {
     },
 
     async create(accountId, input, photo) {
-      if (photo === undefined) throw new DomainError('photo_required');
+      if (isEmptySnapshot(input, photo !== undefined)) throw new DomainError('snapshot_empty');
       // Cheap pre-check so an obviously conflicting save does not pay for image processing; the
       // check that actually decides runs inside the transaction below.
       assertDateFree(accountId, input.date, null);
 
-      const staged = await stagePhoto(photo);
+      const staged = photo === undefined ? null : await stagePhoto(photo);
       try {
         return withTransaction(() => {
           assertDateFree(accountId, input.date, null);
-          const photoId = insertPhotoRow(accountId, staged);
+          const photoId = staged === null ? null : insertPhotoRow(accountId, staged);
           return repos.snapshots.create(accountId, { ...input, photoId });
         });
       } catch (error) {
@@ -152,6 +151,9 @@ export function createSnapshotService(deps: Deps): SnapshotService {
 
     async update(accountId, snapshotId, input, photo) {
       const existing = requireSnapshot(accountId, snapshotId);
+      if (isEmptySnapshot(input, photo !== undefined || existing.photo !== null)) {
+        throw new DomainError('snapshot_empty');
+      }
       assertDateFree(accountId, input.date, snapshotId);
 
       const staged = photo === undefined ? null : await stagePhoto(photo);

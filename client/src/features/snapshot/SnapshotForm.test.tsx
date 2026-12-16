@@ -1,5 +1,5 @@
 /**
- * When the form asks for a photo: for a new snapshot always, for an edit never.
+ * The photo in the form is always optional, and a stored one stays unless it is replaced.
  *
  * `react-dom/server` proves what the form says on opening; that saving follows the same rule needs
  * a browser and a server, and is in `e2e/progress.spec.ts` and `e2e/snapshot-form.spec.ts`.
@@ -51,23 +51,15 @@ function photoHeading(html: string): string {
   return (/<legend[^>]*>(.*?)<\/legend>/.exec(html)?.[1] ?? '').replace(/<[^>]+>/g, '');
 }
 
-const REQUIRED = 'A photo is required before this snapshot can be saved.';
-
 describe('the photo in the snapshot form', () => {
-  it('is required for a new snapshot', () => {
-    const html = render(null);
-    expect(photoHeading(html)).toBe('Photo (required)');
-    expect(html).toContain(REQUIRED);
-  });
-
-  it('is optional when editing a snapshot that has none, and can still be added', () => {
-    const html = render(withoutPhoto);
+  it.each([
+    ['a new snapshot', null],
+    ['a snapshot that has none', withoutPhoto],
+  ])('is optional for %s, and can be added', (_name, existing) => {
+    const html = render(existing);
     expect(photoHeading(html)).toBe('Photo (optional)');
-    expect(html).toContain('You can add one, or save without it.');
+    expect(html).toContain('Add one, or save only your numbers or a note.');
     expect(html).toContain('Choose from library');
-    expect(html).not.toContain(REQUIRED);
-    // It is an ordinary edit, so nothing warns about it.
-    expect(html).not.toContain('This snapshot has no photo</p>');
   });
 
   it('is the stored one, kept unless replaced, when editing a snapshot that has one', () => {

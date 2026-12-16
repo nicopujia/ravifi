@@ -9,9 +9,8 @@
  * - **Blank is "not tested"**: every metric is a raw string held exactly as typed, and the ONLY
  *   converter is `parseSnapshotFormValues` from `@ravifi/shared`, which maps blank to `null` and
  *   `'0'` to a tested zero. There is no second parser here, and no coercion between the two.
- * - **A photo is required for a new snapshot** (§ Photo selection and processing) and never for an
- *   edit: a stored photo stays unless it is replaced, and a snapshot that came from an import
- *   without one can be saved as it is or given its first photo here.
+ * - **Nothing but the date is required on its own**: a photo, a measurement or a note is enough to
+ *   save, so a weigh-in needs no photo. A stored photo stays unless it is replaced.
  * - **One snapshot per date** (§ Date behavior and uniqueness): an occupied date is never a
  *   duplicate and never an overwrite. The occupant is identified and offered for editing, and
  *   leaving a dirty form to open it goes through the unsaved-changes warning.
@@ -28,6 +27,7 @@ import type { FormEvent, ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import {
+  isEmptySnapshot,
   isValidDateString,
   parseSnapshotFormValues,
   type SnapshotDto,
@@ -137,6 +137,7 @@ export function SnapshotForm({
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<unknown>(null);
+  const [triedEmpty, setTriedEmpty] = useState(false);
   const [serverConflictDate, setServerConflictDate] = useState<string | null>(null);
 
   /* -- dirty state and leaving --------------------------------------------------------------- */
@@ -222,7 +223,7 @@ export function SnapshotForm({
 
       const fields = error.fields;
       if (fields !== undefined) setFieldErrors((current) => ({ ...current, ...fields }));
-      if (error.code === 'photo_required' || error.code === 'photo_unprocessable') {
+      if (error.code === 'photo_unprocessable') {
         setPhotoError(messageForApiError(error));
       }
       if (error.code === 'snapshot_date_conflict') {
@@ -232,8 +233,7 @@ export function SnapshotForm({
     },
   });
 
-  const photoRequired = existing === null;
-  const photoMissing = photoRequired && photo === null;
+  const hasPhoto = photo !== null || (existing?.photo ?? null) !== null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -241,10 +241,12 @@ export function SnapshotForm({
 
     const { input, errors } = validate();
     setFieldErrors(errors);
-    setPhotoError(photoMissing ? messageForFieldCode('photo_required') : null);
+    setPhotoError(null);
 
     // A taken date is answered by the conflict notice below, never by a duplicate or an overwrite.
-    if (input === null || photoMissing || conflictDate !== null) return;
+    if (input === null || conflictDate !== null) return;
+    setTriedEmpty(isEmptySnapshot(input, hasPhoto));
+    if (isEmptySnapshot(input, hasPhoto)) return;
 
     save.mutate(buildSnapshotFormData(input, photo === null ? null : photo.blob));
   }
@@ -257,7 +259,11 @@ export function SnapshotForm({
 
   const dateHint = isValidDateString(values.date)
     ? formatCalendarDateLong(values.date)
-    : 'The day the photo was taken.';
+    : 'The day this snapshot is about.';
+
+  const currentInput = triedEmpty ? validate().input : null;
+  // Goes away by itself as soon as there is something to save.
+  const showEmpty = currentInput !== null && isEmptySnapshot(currentInput, hasPhoto);
 
   const cancelTarget = existing === null ? '/timeline' : `/snapshots/${existing.date}`;
   const showSubmitError =
@@ -288,7 +294,6 @@ export function SnapshotForm({
         <div className={styles.photo}>
           <PhotoPicker
             idPrefix={idPrefix}
-            required={photoRequired}
             existing={existing?.photo ?? null}
             selected={photo}
             onSelected={setPhoto}
@@ -454,6 +459,13 @@ export function SnapshotForm({
             disabled={save.isPending}
           />
         </div>
+
+        {/* Beside the button that was just pressed: on a phone the top of the form is out of sight. */}
+        {showEmpty ? (
+          <Banner kind="error" title="There is nothing to save yet">
+            <p>Add a photo, a measurement, or a note.</p>
+          </Banner>
+        ) : null}
 
         <div className={styles.actions}>
           <Button type="submit" variant="primary" loading={save.isPending} disabled={!online}>
