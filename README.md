@@ -6,15 +6,21 @@ Use it at **[ravifi.pujia.ar](https://ravifi.pujia.ar)**.
 
 ## Run it
 
-Needs Node 22 or newer.
+Needs Node 22.
 
 ```sh
 npm install
 npm run build
-npm run dev
+
+export RAVIFI_PUBLIC_ORIGIN=http://localhost:8410
+export RAVIFI_DATA_DIR=./data
+export RAVIFI_SMTP_URL=sink:./data/mail
+export RAVIFI_MAIL_FROM=ravifi@localhost
+export RAVIFI_SUPPORT_EMAIL=ravifi@localhost
+npm start
 ```
 
-Then open `http://localhost:5173`. Settings are in [`server/src/config.ts`](server/src/config.ts).
+Then open `http://localhost:8410`. Emails are saved in `data/mail` instead of being sent. All settings are in [`server/src/config.ts`](server/src/config.ts).
 
 ## License
 
