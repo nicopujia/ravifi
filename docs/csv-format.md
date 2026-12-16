@@ -18,15 +18,14 @@ A bare CSV cannot carry photos. A ZIP can.
 ## What an export contains
 
 Exporting produces one ZIP archive holding `snapshots.csv` at the root and every stored snapshot
-photo under `photos/`. That archive is a complete portable backup of the project's data: the project
-name, start date and duration; every snapshot date; every measurement including tested zeroes; which
-values were left blank; the Markdown source of your notes; whether a snapshot has a photo; and the
-photos themselves.
+photo under `photos/`. That archive is a complete portable backup of your journal: every snapshot
+date; every measurement including tested zeroes; which values were left blank; the Markdown source
+of your notes; whether a snapshot has a photo; and the photos themselves.
 
-Your account credentials, email address, username, profile-visibility setting, and notification
-settings are not project data and are never exported.
+Your account credentials, email address, username, and profile-visibility setting are not journal
+data and are never exported.
 
-An empty project still exports a valid archive containing a `snapshots.csv` with just the project
+An empty journal still exports a valid archive containing a `snapshots.csv` with just the header
 row and no photo files.
 
 ## File encoding
@@ -37,10 +36,10 @@ Empty physical lines outside quoted fields are ignored.
 
 ## Rows
 
-There is one header row, then exactly one `project` row, then zero or more `snapshot` rows.
+There is one header row, then zero or more `snapshot` rows.
 
-Exports write the project row first and the snapshot rows in ascending calendar-date order. On
-import, row order does not matter.
+Exports write the snapshot rows in ascending calendar-date order. On import, row order does not
+matter.
 
 Columns are matched by header name, not position, so your columns may appear in any order. Every
 column listed below must be present exactly once. Additional columns Ravifi does not recognize are
@@ -75,24 +74,18 @@ never treated as zero: it produces no chart point, and no comparison delta.
 
 A row may carry only a date and leave every measurement, note, and photo blank. That is valid.
 
-## The project row
+## Files exported before projects were removed
 
-Exactly one `project` row must be present. It needs `format_version` of `1`, a non-blank project
-name, a valid start date, and a whole-number duration of at least 1. Every snapshot-only column on
-that row must be blank.
-
-The project range runs inclusively from the start date through the start date plus `duration - 1`
-days.
-
-A missing, duplicated, or invalid project row is a file-level error, and nothing is imported from
-such a file.
+Ravifi used to group snapshots into a project with a name, a start date, and a duration. Files
+exported then carry one `project` row and the columns `project_name`, `project_start_date`, and
+`project_duration_days`. They still import: the project row is skipped without being counted or
+checked, and the project columns are ignored like any other column Ravifi does not recognize.
 
 ## Snapshot rows
 
-For each `snapshot` row: `format_version` must be `1`, every project-only column must be blank, and
-`snapshot_date` must be a valid date inside the imported project's range. Where present, weight must
-be a positive decimal, repetition fields must be whole numbers of zero or more, and the run time
-must be a valid `m:ss` value greater than zero.
+For each `snapshot` row: `format_version` must be `1`, and `snapshot_date` must be a real calendar
+date; any date is accepted. Where present, weight must be a positive decimal, repetition fields must
+be whole numbers of zero or more, and the run time must be a valid `m:ss` value greater than zero.
 
 If two or more rows use the same snapshot date, every row involved in that duplicate is invalid.
 Ravifi does not use file order to pick a winner.
@@ -121,8 +114,6 @@ exported restores the original photos unchanged.
 Import never modifies your data before you confirm. Uploading a file first produces a preview
 showing:
 
-- the source project's name, start date, end date, and duration;
-- any project changes confirming would apply;
 - the total number of snapshot rows, and how many are valid and invalid;
 - how many rows land on new dates and how many collide with existing snapshots;
 - how many rows have a photo and how many do not; and
@@ -130,23 +121,9 @@ showing:
 
 Row numbers count the header as line 1.
 
-## What happens to the project
-
-If your account has no project yet, confirming a valid import creates it from the project row.
-
-If you already have a project, confirming applies the imported name, start date, and duration to it.
-Your existing snapshots that do not collide stay where they are.
-
-Before you can confirm, every existing snapshot that would remain after the import has to fit inside
-the imported project's date range. If any would fall outside it, the import is blocked and the
-preview lists those dates. Ravifi will not silently delete a snapshot to make a range fit.
-
-Applying an imported start date or duration recalculates project-day labels, chart positions, and
-future reminder dates, exactly as editing the project by hand would.
-
 ## Same-date conflicts
 
-A conflict is a valid imported row whose date already exists in your project. Before confirming you
+A conflict is a valid imported row whose date already exists in your journal. Before confirming you
 choose one policy for the whole import:
 
 - **Skip conflicts** — every existing snapshot on a colliding date is left exactly as it is, photo
@@ -165,19 +142,14 @@ After you confirm, valid rows on new dates are imported, colliding rows are skip
 according to your policy, and invalid rows are skipped. Ravifi then reports how many rows were
 imported, replaced, skipped as conflicts, and skipped as invalid.
 
-Applying the project metadata and all valid rows is one atomic operation. If the server fails
-partway through, Ravifi reports the failure and leaves your project exactly as it was, rather than
-committing half an import.
+Applying all valid rows is one atomic operation. If the server fails partway through, Ravifi reports
+the failure and leaves your journal exactly as it was, rather than committing half an import.
 
 ## Round trip
 
-Exporting a project and importing that archive into a verified account with no project reproduces
-the project name, start date, and duration; every snapshot date; every measurement and blank;
-tested zeroes; the Markdown source of notes; which snapshots have photos; and the photos themselves.
-
-Project-day numbers and reminder dates are not stored in the file. They are recalculated from the
-project's start date and duration, which is why moving a project's start date moves every day
-number with it.
+Exporting a journal and importing that archive into a verified account with no snapshots reproduces
+every snapshot date; every measurement and blank; tested zeroes; the Markdown source of notes; which
+snapshots have photos; and the photos themselves.
 
 ## Snapshots imported without a photo
 

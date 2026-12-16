@@ -5,12 +5,10 @@
  * because navigating to the endpoint would throw away a response already paid for.
  *
  * Import is deliberately two phases, and the first one changes nothing. The file is uploaded, the
- * server stages it and answers with a preview, and this view renders that preview in full — what
- * the file says the project is, what confirming would change about the active project, the totals,
- * and every invalid row with its CSV line number and a human sentence. Only then is a conflict
- * policy chosen for the whole operation, with the consequence of each spelled out, and only then
- * can it be confirmed. A policy the server reports as blocking cannot be chosen at all, and the
- * dates that block it are shown.
+ * server stages it and answers with a preview, and this view renders that preview in full — the
+ * totals, and every invalid row with its CSV line number and a human sentence. Only then is a
+ * conflict policy chosen for the whole operation, with the consequence of each spelled out, and
+ * only then can it be confirmed.
  */
 
 import { useId, useState } from 'react';
@@ -19,7 +17,6 @@ import { Link } from 'react-router-dom';
 import type {
   ConflictPolicy,
   ImportConfirmResponse,
-  ImportPreview,
   ImportPreviewResponse,
   ImportResult,
 } from '@ravifi/shared';
@@ -30,53 +27,17 @@ import {
   Field,
   LinkButton,
   StatList,
-  VisuallyHidden,
   cx,
   type StatProps,
 } from '../../ui';
 import { ApiError, api } from '../../lib/api';
 import { useConnectivity } from '../../lib/connectivity';
 import { triggerDownload } from '../../lib/download';
-import { formatCalendarDate } from '../../lib/format';
 import { messageForApiError, messageForImportIssue } from '../../lib/messages';
 import { useInvalidateProgress } from '../../lib/queries';
 import { SettingsPage, SettingsSection } from './SettingsPage';
 import { formatInstant } from './format-instant';
 import styles from './PortabilityRoute.module.css';
-
-const PROJECT_CHANGE_LABELS: Record<ImportPreview['projectChanges'][number]['field'], string> = {
-  name: 'Project name',
-  startDate: 'Start date',
-  durationDays: 'Duration',
-};
-
-function describeChangeValue(
-  field: ImportPreview['projectChanges'][number]['field'],
-  value: string,
-): string {
-  if (field === 'startDate') return formatCalendarDate(value);
-  if (field === 'durationDays') return `${value} days`;
-  return value;
-}
-
-/** `details.blockingDates` of an `import_range_conflict`, defended against a surprising shape. */
-function blockingDatesOf(error: ApiError): string[] {
-  const raw = error.details?.['blockingDates'];
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is string => typeof entry === 'string');
-}
-
-function DateList({ dates }: { dates: string[] }): ReactElement {
-  return (
-    <ul className={styles.dates}>
-      {dates.map((date) => (
-        <li className={styles.date} key={date}>
-          {formatCalendarDate(date)}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export default function PortabilityRoute(): ReactElement {
   const fieldId = useId();
@@ -99,12 +60,9 @@ export default function PortabilityRoute(): ReactElement {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [confirmBlocking, setConfirmBlocking] = useState<string[] | null>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
 
   const preview = staged?.preview ?? null;
-  const blockedPolicies = new Set((preview?.blocking ?? []).map((entry) => entry.policy));
-  const policyBlocked = blockedPolicies.has(policy);
 
   async function runExport(): Promise<void> {
     setExporting(true);
@@ -126,7 +84,6 @@ export default function PortabilityRoute(): ReactElement {
     setStaged(null);
     setPreviewError(null);
     setResult(null);
-    setConfirmBlocking(null);
   }
 
   async function runPreview(): Promise<void> {
@@ -134,15 +91,12 @@ export default function PortabilityRoute(): ReactElement {
     setChecking(true);
     setPreviewError(null);
     setResult(null);
-    setConfirmBlocking(null);
     try {
       const form = new FormData();
       form.append('file', file, file.name);
       const response = await api.postForm<ImportPreviewResponse>('/api/import/preview', form);
       setStaged(response);
-      // Never land on a policy the server has already said it will refuse.
-      const blocked = new Set(response.preview.blocking.map((entry) => entry.policy));
-      setPolicy(blocked.has('skip') && !blocked.has('replace') ? 'replace' : 'skip');
+      setPolicy('skip');
     } catch (error) {
       setPreviewError(messageForApiError(error));
     } finally {
@@ -154,13 +108,11 @@ export default function PortabilityRoute(): ReactElement {
     if (staged === null) return;
     setConfirming(true);
     setConfirmError(null);
-    setConfirmBlocking(null);
     try {
       const response = await api.post<ImportConfirmResponse>('/api/import/confirm', {
         stagingId: staged.stagingId,
         conflictPolicy: policy,
       });
-      // Project range, day numbers, deltas and charts all move together after an import.
       await invalidateProgress();
       setResult(response.result);
       setStaged(null);
@@ -169,7 +121,6 @@ export default function PortabilityRoute(): ReactElement {
     } catch (error) {
       setConfirmError(messageForApiError(error));
       if (error instanceof ApiError) {
-        if (error.code === 'import_range_conflict') setConfirmBlocking(blockingDatesOf(error));
         // A staged upload that timed out cannot be confirmed at all; the file has to be re-read.
         if (error.code === 'import_staging_expired') {
           setStaged(null);
@@ -200,7 +151,7 @@ export default function PortabilityRoute(): ReactElement {
       title="Export and import"
       lead={
         <p>
-          Your project is portable. An export is a complete ZIP backup you keep; an import reads a
+          Your journal is portable. An export is a complete ZIP backup you keep; an import reads a
           Ravifi CSV or ZIP back in. The accepted format is documented at{' '}
           <Link to="/docs/csv-format">the CSV and ZIP format page</Link>.
         </p>
@@ -213,13 +164,13 @@ export default function PortabilityRoute(): ReactElement {
           <>
             <p>
               The archive contains <code>snapshots.csv</code> at its root and every stored photo
-              under <code>photos/</code>: the project name, start date and duration, every snapshot
-              date, every measurement including tested zeroes, every blank, the Markdown source of
-              your notes, and the photo-present state of each snapshot.
+              under <code>photos/</code>: every snapshot date, every measurement including tested
+              zeroes, every blank, the Markdown source of your notes, and the photo-present state of
+              each snapshot.
             </p>
             <p>
-              It never contains your password, your email address, your username, your profile
-              visibility or your reminder settings — those are account data, not project data.
+              It never contains your password, your email address, your username or your
+              profile visibility — those are account data, not journal data.
               Exporting changes nothing, and the file is yours to keep: Ravifi never deletes a
               download.
             </p>
@@ -237,7 +188,7 @@ export default function PortabilityRoute(): ReactElement {
         {online ? null : (
           <Banner kind="offline" title="Export needs a connection">
             <p>
-              The archive is built by the server from your stored project, and nothing is kept in
+              The archive is built by the server from your stored snapshots, and nothing is kept in
               this browser to fall back on. Try again once you are back online.
             </p>
           </Banner>
@@ -285,12 +236,6 @@ export default function PortabilityRoute(): ReactElement {
                 { label: 'Invalid rows skipped', value: String(result.invalidSkipped) },
               ]}
             />
-            <p>
-              The active project is now &ldquo;{result.project.name}&rdquo;, running from{' '}
-              {formatCalendarDate(result.project.firstDate)} to{' '}
-              {formatCalendarDate(result.project.lastDate)} over{' '}
-              {String(result.project.durationDays)} days.
-            </p>
           </Banner>
         )}
 
@@ -335,7 +280,6 @@ export default function PortabilityRoute(): ReactElement {
               onClick={() => {
                 setStaged(null);
                 setPreviewError(null);
-                setConfirmBlocking(null);
               }}
             >
               Discard this preview
@@ -356,50 +300,6 @@ export default function PortabilityRoute(): ReactElement {
             </p>
           }
         >
-          <h3 className={styles.subheading}>The project this file describes</h3>
-          <StatList
-            dense
-            items={[
-              { label: 'Project name', value: preview.source.projectName },
-              { label: 'Start date', value: formatCalendarDate(preview.source.startDate) },
-              { label: 'End date', value: formatCalendarDate(preview.source.endDate) },
-              { label: 'Duration', value: `${String(preview.source.durationDays)} days` },
-            ]}
-          />
-
-          <h3 className={styles.subheading}>What confirming would change about your project</h3>
-          {preview.projectChanges.length === 0 ? (
-            <p>
-              Nothing. The file&rsquo;s project name, start date and duration already match your
-              active project.
-            </p>
-          ) : (
-            <>
-              <ul className={styles.changes}>
-                {preview.projectChanges.map((change) => (
-                  <li className={styles.change} key={change.field}>
-                    <span className={styles.changeField}>{PROJECT_CHANGE_LABELS[change.field]}</span>
-                    <span className={styles.changeValues}>
-                      <span className={styles.changeFrom}>
-                        {describeChangeValue(change.field, change.from)}
-                      </span>
-                      <span aria-hidden="true">→</span>
-                      <span className={styles.changeTo}>
-                        <VisuallyHidden>becomes </VisuallyHidden>
-                        {describeChangeValue(change.field, change.to)}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Applying a new start date or duration renumbers every project day and recalculates
-                future reminder dates, exactly as editing the project by hand would. No snapshot
-                changes its calendar date.
-              </p>
-            </>
-          )}
-
           <h3 className={styles.subheading}>Totals</h3>
           <StatList items={totals} />
 
@@ -434,10 +334,10 @@ export default function PortabilityRoute(): ReactElement {
           <h3 className={styles.subheading}>Same-date conflicts</h3>
           <p>
             {preview.counts.conflicts === 0
-              ? 'No date in this file already exists in your project, so this choice changes nothing for this import. It still applies to the whole operation.'
+              ? 'No date in this file already exists in your journal, so this choice changes nothing for this import. It still applies to the whole operation.'
               : `${String(preview.counts.conflicts)} ${
                   preview.counts.conflicts === 1 ? 'date in this file already exists' : 'dates in this file already exist'
-                } in your project. One policy applies to the whole import — it is not chosen row by row.`}
+                } in your journal. One policy applies to the whole import — it is not chosen row by row.`}
           </p>
 
           <fieldset className={styles.policyGroup}>
@@ -445,8 +345,6 @@ export default function PortabilityRoute(): ReactElement {
 
             {(['skip', 'replace'] as const).map((option) => {
               const selected = policy === option;
-              const blocked = blockedPolicies.has(option);
-              const blocking = preview.blocking.find((entry) => entry.policy === option);
               return (
                 <div
                   className={cx(styles.policy, selected && styles.policySelected)}
@@ -460,17 +358,15 @@ export default function PortabilityRoute(): ReactElement {
                       name={policyName}
                       value={option}
                       checked={selected}
-                      disabled={blocked}
                       onChange={() => {
                         setPolicy(option);
-                        setConfirmBlocking(null);
                       }}
                     />
                     <label className={styles.policyLabel} htmlFor={`${policyName}-${option}`}>
                       {option === 'skip' ? 'Skip conflicts' : 'Replace conflicts'}
                     </label>
                     <span className={styles.policyState}>
-                      {blocked ? 'Cannot be used' : selected ? 'Selected' : 'Not selected'}
+                      {selected ? 'Selected' : 'Not selected'}
                     </span>
                   </div>
 
@@ -497,42 +393,15 @@ export default function PortabilityRoute(): ReactElement {
                     </p>
                   )}
 
-                  {blocking === undefined ? null : (
-                    <Banner kind="error" title="This policy cannot be confirmed">
-                      <p>
-                        Confirming with it would leave{' '}
-                        {blocking.blockingDates.length === 1
-                          ? 'a snapshot'
-                          : `${String(blocking.blockingDates.length)} snapshots`}{' '}
-                        outside the project range this file describes, and Ravifi will not delete
-                        them silently:
-                      </p>
-                      <DateList dates={blocking.blockingDates} />
-                      <p>
-                        Use the other policy, widen the range in the file&rsquo;s project row, or
-                        delete those snapshots first.
-                      </p>
-                    </Banner>
-                  )}
                 </div>
               );
             })}
           </fieldset>
 
-          {confirmBlocking === null ? null : (
-            <Banner kind="error" title="The import was refused">
-              <p>
-                Nothing was changed. These existing snapshots would fall outside the imported
-                project range:
-              </p>
-              <DateList dates={confirmBlocking} />
-            </Banner>
-          )}
-
           <div className={styles.actions}>
             <Button
               variant="primary"
-              disabled={policyBlocked || !online}
+              disabled={!online}
               onClick={() => {
                 setConfirmError(null);
                 setConfirmOpen(true);
@@ -542,11 +411,6 @@ export default function PortabilityRoute(): ReactElement {
             </Button>
             <LinkButton to="/docs/csv-format">Read the format documentation</LinkButton>
           </div>
-          {policyBlocked ? (
-            <p className={styles.blockedNote}>
-              The selected policy cannot be confirmed. Choose the other one to continue.
-            </p>
-          ) : null}
         </SettingsSection>
       )}
 
@@ -578,15 +442,6 @@ export default function PortabilityRoute(): ReactElement {
                   replaced data cannot be recovered from Ravifi.
                 </p>
               ) : null}
-              {preview.projectChanges.length === 0 ? null : (
-                <p>
-                  Your project&rsquo;s{' '}
-                  {preview.projectChanges
-                    .map((change) => PROJECT_CHANGE_LABELS[change.field].toLowerCase())
-                    .join(', ')}{' '}
-                  will be updated from the file. Snapshot dates never move.
-                </p>
-              )}
               <p>Everything is applied together, or nothing is.</p>
             </>
           )

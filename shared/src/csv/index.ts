@@ -7,9 +7,9 @@
  *
  * It deliberately does not read or write CSV text (the server streams that
  * through `csv-parse`/`csv-stringify`), does not touch the filesystem, and does
- * not know about projects, ranges, duplicate dates, or photo payloads: those are
- * later stages of the pipeline in `architecture/08-import-export-pipeline.md`
- * § Validation stages.
+ * not know about duplicate dates or photo payloads: those are later stages of
+ * the pipeline in `architecture/08-import-export-pipeline.md` § Validation
+ * stages.
  *
  * Export serialization, import header resolution, and the public documentation
  * table at `/docs/csv-format` are all generated from {@link V1_COLUMNS}; a
@@ -18,42 +18,30 @@
  * `architecture/03-shared-domain-core.md` § csv/).
  */
 
-import {
-  isRepresentableProjectRange,
-  isValidDateString,
-  type DateString,
-} from '../calendar/index.js';
+import { isValidDateString, type DateString } from '../calendar/index.js';
 import { reps, runTime, weightKg, type Codec } from '../metrics/index.js';
 
 /** The only schema version Ravifi accepts. A breaking change gets a new value, never new v1 rules. */
 export const FORMAT_VERSION = '1';
 
-/** The two kinds of row a Version 1 file may contain. */
+/**
+ * The two kinds of row a Version 1 file may contain. Export writes only `snapshot` rows; `project`
+ * is recognized so that import can skip the project row older exports carry.
+ */
 export type CsvRecordType = 'project' | 'snapshot';
 
-/**
- * One column of the format, in export order.
- *
- * `appliesTo` names the record type that carries data in this column;
- * `requirement` is that column's requirement **for that record type**. A column
- * is always blank on the other record type, which is what
- * `project_columns_not_blank` / `snapshot_columns_not_blank` enforce.
- */
+/** One column of the format, in export order. Every column belongs to a snapshot row. */
 export interface ColumnDescriptor {
   name: string;
-  appliesTo: 'project' | 'snapshot' | 'both';
-  requirement: 'required' | 'optional' | 'blank';
+  requirement: 'required' | 'optional';
   description: string;
   serialization: string;
 }
 
-/** Internal, typo-proof handles for the fourteen column names. */
+/** Internal, typo-proof handles for the eleven column names. */
 const COLUMN = {
   formatVersion: 'format_version',
   recordType: 'record_type',
-  projectName: 'project_name',
-  projectStartDate: 'project_start_date',
-  projectDurationDays: 'project_duration_days',
   snapshotDate: 'snapshot_date',
   weightKg: 'weight_kg',
   pullUps: 'pull_ups',
@@ -66,63 +54,34 @@ const COLUMN = {
 } as const;
 
 /**
- * The fourteen Version 1 columns in export order, with the user-facing copy the
+ * The eleven Version 1 columns in export order, with the user-facing copy the
  * public format page renders directly. Every sentence here is product copy: it
  * must keep matching `functional/07-import-export.md`.
  */
 export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   {
     name: COLUMN.formatVersion,
-    appliesTo: 'both',
     requirement: 'required',
     description:
       'Schema version of the file. Version 1 is the only version Ravifi accepts; a future incompatible schema will use a new version rather than change these rules.',
-    serialization: 'The literal value 1, on the project row and on every snapshot row.',
+    serialization: 'The literal value 1, on every row.',
   },
   {
     name: COLUMN.recordType,
-    appliesTo: 'both',
     requirement: 'required',
     description:
-      'Marks the row as the single project row or as one snapshot row. Any other value makes the row invalid.',
-    serialization: 'Either project or snapshot.',
-  },
-  {
-    name: COLUMN.projectName,
-    appliesTo: 'project',
-    requirement: 'required',
-    description:
-      'Name of the project the file describes. Required on the project row, blank on every snapshot row.',
-    serialization:
-      'Free text, quoted like any other CSV value when it contains a comma, a double quote, or a line break. Surrounding spaces are ignored.',
-  },
-  {
-    name: COLUMN.projectStartDate,
-    appliesTo: 'project',
-    requirement: 'required',
-    description:
-      'Day 1 of the project. Together with the duration it fixes the inclusive range that every snapshot date must fall inside.',
-    serialization: 'Calendar date as YYYY-MM-DD, for example 2026-08-24.',
-  },
-  {
-    name: COLUMN.projectDurationDays,
-    appliesTo: 'project',
-    requirement: 'required',
-    description:
-      'Number of days in the project. The last project date is the start date plus the duration minus one day.',
-    serialization: 'Positive whole number in base-10 digits with no decimal part, for example 1000.',
+      'Marks the row as a snapshot. Files exported before projects were removed also carry one project row, which import skips. Any other value makes the row invalid.',
+    serialization: 'The literal value snapshot.',
   },
   {
     name: COLUMN.snapshotDate,
-    appliesTo: 'snapshot',
     requirement: 'required',
     description:
-      'Calendar date of the snapshot. Required on every snapshot row, blank on the project row. It must fall inside the project range, and no two rows may share a date.',
+      'Calendar date of the snapshot. Any real calendar date is accepted, and no two rows may share one.',
     serialization: 'Calendar date as YYYY-MM-DD, for example 2026-09-12.',
   },
   {
     name: COLUMN.weightKg,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Body weight in kilograms. Leave the field empty when weight was not tested that day.',
@@ -131,7 +90,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.pullUps,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Pull-ups performed. Leave the field empty when the exercise was not tested; a tested zero is written as 0 and is never blank.',
@@ -139,7 +97,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.pushUps,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Push-ups performed. Leave the field empty when the exercise was not tested; a tested zero is written as 0 and is never blank.',
@@ -147,7 +104,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.pistolSquatsLeft,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Pistol squats on the left leg. Leave the field empty when the leg was not tested; a tested zero is written as 0 and is never blank.',
@@ -155,7 +111,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.pistolSquatsRight,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Pistol squats on the right leg. Leave the field empty when the leg was not tested; a tested zero is written as 0 and is never blank.',
@@ -163,7 +118,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.runTime,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description: 'Result of the 1 km time trial. Leave the field empty when the run was not tested.',
     serialization:
@@ -171,7 +125,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.notesMarkdown,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Notes for the snapshot, kept as Markdown source rather than rendered text, so an exported file re-imports with the writing intact. Leave the field empty when there are no notes.',
@@ -180,7 +133,6 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
   {
     name: COLUMN.photoFile,
-    appliesTo: 'snapshot',
     requirement: 'optional',
     description:
       'Reference to the snapshot photo inside the ZIP archive. Leave the field empty for a photo-less snapshot: import accepts it and never invents a placeholder image. In a bare CSV with no archive around it, this column must be empty on every row.',
@@ -189,16 +141,8 @@ export const V1_COLUMNS: readonly ColumnDescriptor[] = [
   },
 ];
 
-/** The fourteen column names in export order. */
+/** The eleven column names in export order. */
 export const V1_COLUMN_NAMES: readonly string[] = V1_COLUMNS.map((column) => column.name);
-
-const PROJECT_ONLY_COLUMNS: readonly ColumnDescriptor[] = V1_COLUMNS.filter(
-  (column) => column.appliesTo === 'project',
-);
-
-const SNAPSHOT_ONLY_COLUMNS: readonly ColumnDescriptor[] = V1_COLUMNS.filter(
-  (column) => column.appliesTo === 'snapshot',
-);
 
 /**
  * Column name -> the API field name the issue is reported against, so a row
@@ -208,9 +152,6 @@ const SNAPSHOT_ONLY_COLUMNS: readonly ColumnDescriptor[] = V1_COLUMNS.filter(
 const FIELD_BY_COLUMN: Record<string, string> = {
   [COLUMN.formatVersion]: 'formatVersion',
   [COLUMN.recordType]: 'recordType',
-  [COLUMN.projectName]: 'name',
-  [COLUMN.projectStartDate]: 'startDate',
-  [COLUMN.projectDurationDays]: 'durationDays',
   [COLUMN.snapshotDate]: 'date',
   [COLUMN.weightKg]: 'weightKg',
   [COLUMN.pullUps]: 'pullUps',
@@ -229,13 +170,6 @@ function fieldFor(column: string): string {
 /* ------------------------------------------------------------------ *
  * Row shapes
  * ------------------------------------------------------------------ */
-
-/** The single project row of a file. */
-export interface CsvProjectRow {
-  projectName: string;
-  startDate: DateString;
-  durationDays: number;
-}
 
 /** One snapshot row. `null` is "not tested"; a tested zero is the number `0`. */
 export interface CsvSnapshotRow {
@@ -259,7 +193,7 @@ export type RowParseResult<T> = { ok: true; value: T } | { ok: false; issues: Ro
  * Serialization (export)
  * ------------------------------------------------------------------ */
 
-/** A record carrying all fourteen keys, every one blank. */
+/** A record carrying all eleven keys, every one blank. */
 function blankRecord(): Record<string, string> {
   const record: Record<string, string> = {};
   for (const column of V1_COLUMNS) record[column.name] = '';
@@ -268,17 +202,6 @@ function blankRecord(): Record<string, string> {
 
 function readField(record: Record<string, string>, column: string): string {
   return record[column] ?? '';
-}
-
-/** Serializes the project row. Columns that belong to snapshot rows stay blank. */
-export function serializeProjectRow(row: CsvProjectRow): Record<string, string> {
-  const record = blankRecord();
-  record[COLUMN.formatVersion] = FORMAT_VERSION;
-  record[COLUMN.recordType] = 'project';
-  record[COLUMN.projectName] = row.projectName;
-  record[COLUMN.projectStartDate] = row.startDate;
-  record[COLUMN.projectDurationDays] = String(row.durationDays);
-  return record;
 }
 
 /**
@@ -317,11 +240,12 @@ export function photoPathForDate(date: DateString): string {
 /**
  * Checks that every Version 1 column appears exactly once.
  *
- * Order is free and unknown extra columns are ignored, but matching is exact:
- * decoding concerns such as a byte-order mark or stray padding belong to the
- * decode stage, and silently accepting `' weight_kg'` would drop that column's
- * values instead of reporting them. A missing column is reported before a
- * duplicated one, because nothing can be resolved without it.
+ * Order is free and unknown extra columns are ignored — the project columns of
+ * older exports are among them — but matching is exact: decoding concerns such
+ * as a byte-order mark or stray padding belong to the decode stage, and
+ * silently accepting `' weight_kg'` would drop that column's values instead of
+ * reporting them. A missing column is reported before a duplicated one, because
+ * nothing can be resolved without it.
  */
 export function resolveHeaders(
   headers: string[],
@@ -360,27 +284,9 @@ function checkFormatVersion(record: Record<string, string>, issues: RowIssue[]):
   }
 }
 
-function checkRecordType(
-  record: Record<string, string>,
-  expected: CsvRecordType,
-  issues: RowIssue[],
-): void {
-  if (detectRecordType(record) !== expected) {
+function checkRecordType(record: Record<string, string>, issues: RowIssue[]): void {
+  if (detectRecordType(record) !== 'snapshot') {
     issues.push({ field: fieldFor(COLUMN.recordType), code: 'record_type_unknown' });
-  }
-}
-
-/** Reports one issue per column that carries a value it must not carry. */
-function checkBlank(
-  record: Record<string, string>,
-  columns: readonly ColumnDescriptor[],
-  code: string,
-  issues: RowIssue[],
-): void {
-  for (const column of columns) {
-    if (readField(record, column.name).trim() !== '') {
-      issues.push({ field: fieldFor(column.name), code });
-    }
   }
 }
 
@@ -401,71 +307,18 @@ function parseOptionalMetric<T>(
   return result.value;
 }
 
-const DURATION_PATTERN = /^\d+$/;
-
 /**
- * Validates the single project row. Every issue in the row is collected, never
- * just the first, so the preview can explain the whole row at once
- * (`functional/07-import-export.md` § Project-row validation).
- */
-export function parseProjectRow(record: Record<string, string>): RowParseResult<CsvProjectRow> {
-  const issues: RowIssue[] = [];
-  checkFormatVersion(record, issues);
-  checkRecordType(record, 'project', issues);
-
-  const projectName = readField(record, COLUMN.projectName).trim();
-  if (projectName === '') {
-    issues.push({ field: fieldFor(COLUMN.projectName), code: 'project_name_required' });
-  }
-
-  const startDate = readField(record, COLUMN.projectStartDate).trim();
-  if (!isValidDateString(startDate)) {
-    issues.push({ field: fieldFor(COLUMN.projectStartDate), code: 'project_start_date_invalid' });
-  }
-
-  const durationText = readField(record, COLUMN.projectDurationDays).trim();
-  const durationDays = Number(durationText);
-  if (
-    !DURATION_PATTERN.test(durationText) ||
-    !Number.isSafeInteger(durationDays) ||
-    durationDays < 1
-  ) {
-    issues.push({
-      field: fieldFor(COLUMN.projectDurationDays),
-      code: 'project_duration_invalid',
-    });
-  }
-
-  // A duration can be a positive whole number and still describe a project whose last day is off
-  // the end of the calendar. `functional/07` § Project-row validation makes an invalid project row
-  // a file-level error, so it is rejected here rather than crashing the preview when the range is
-  // computed.
-  if (issues.length === 0 && !isRepresentableProjectRange({ startDate, durationDays })) {
-    issues.push({
-      field: fieldFor(COLUMN.projectDurationDays),
-      code: 'project_duration_invalid',
-    });
-  }
-
-  checkBlank(record, SNAPSHOT_ONLY_COLUMNS, 'snapshot_columns_not_blank', issues);
-
-  if (issues.length > 0) return { ok: false, issues };
-  return { ok: true, value: { projectName, startDate, durationDays } };
-}
-
-/**
- * Validates one snapshot row's field syntax and blankness rules.
+ * Validates one snapshot row's field syntax.
  *
- * It deliberately does **not** check the project range, duplicate dates, or the
- * photo payload: those need the whole file and the active project, and belong to
- * stages 6, 7 and 8 of the pipeline. Every issue in the row is collected
+ * It deliberately does **not** check duplicate dates or the photo payload:
+ * those need the whole file and the archive, and belong to later stages of the
+ * pipeline. Every issue in the row is collected
  * (`functional/07-import-export.md` § Snapshot-row validation).
  */
 export function parseSnapshotRow(record: Record<string, string>): RowParseResult<CsvSnapshotRow> {
   const issues: RowIssue[] = [];
   checkFormatVersion(record, issues);
-  checkRecordType(record, 'snapshot', issues);
-  checkBlank(record, PROJECT_ONLY_COLUMNS, 'project_columns_not_blank', issues);
+  checkRecordType(record, issues);
 
   const date = readField(record, COLUMN.snapshotDate).trim();
   if (!isValidDateString(date)) {

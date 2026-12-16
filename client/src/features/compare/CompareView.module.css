@@ -70,14 +70,8 @@
   line-height: var(--line-height-snug);
 }
 
-.day {
-  font-size: var(--font-size-lg);
-}
-
 .date {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
+  font-size: var(--font-size-lg);
 }
 
 .chevron {
@@ -141,10 +135,6 @@
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.rule {
-  inline-size: 100%;
 }
 
 .note {
@@ -263,7 +253,7 @@
     padding-inline: var(--space-3);
   }
 
-  .day {
+  .date {
     font-size: var(--font-size-xl);
   }
 }

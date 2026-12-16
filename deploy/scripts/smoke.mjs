@@ -249,13 +249,9 @@ async function main() {
   check('account starts unverified', register.json?.account?.emailVerified === false);
   check('account starts private', register.json?.account?.profilePublic === false);
 
-  const blocked = await call('/api/project', {
-    method: 'POST',
-    body: { name: 'Blocked', startDate: '2026-08-24', durationDays: 1000 },
-    jar,
-  });
+  const blocked = await call('/api/snapshots', { jar });
   check(
-    'unverified account cannot create a project',
+    'unverified account cannot reach snapshots',
     blocked.status === 403 && blocked.json?.error?.code === 'email_unverified',
     `${blocked.status} ${blocked.json?.error?.code}`,
   );
@@ -294,28 +290,6 @@ async function main() {
     redirect: 'manual',
   });
   check('a mutation without X-Ravifi-Client is refused', noHeader.status === 403, `got ${noHeader.status}`);
-
-  // ---------------------------------------------------------------- project
-  section('Project');
-  const project = await call('/api/project', {
-    method: 'POST',
-    body: { name: 'Smoke Project', startDate: '2026-08-24', durationDays: 1000 },
-    jar,
-  });
-  check('project created', project.status === 201, `${project.status} ${project.text.slice(0, 200)}`);
-  check('firstDate is the start date', project.json?.project?.firstDate === '2026-08-24');
-  check(
-    'lastDate is start + duration - 1',
-    project.json?.project?.lastDate === '2029-05-19',
-    String(project.json?.project?.lastDate),
-  );
-
-  const second = await call('/api/project', {
-    method: 'POST',
-    body: { name: 'Another', startDate: '2026-01-01', durationDays: 10 },
-    jar,
-  });
-  check('a second project is refused', second.status === 409, `got ${second.status}`);
 
   // ---------------------------------------------------------------- snapshots
   section('Snapshots and photos');
@@ -375,8 +349,8 @@ async function main() {
     conflict.json?.error?.details?.snapshotId === firstSnapshot?.id,
   );
 
-  const outOfRange = await createSnapshot('2025-01-01', {});
-  check('a date outside the project is refused', outOfRange.status === 400, `got ${outOfRange.status}`);
+  const unreal = await createSnapshot('2026-02-30', {});
+  check('a date that is not on the calendar is refused', unreal.status === 400, `got ${unreal.status}`);
 
   await createSnapshot('2026-10-13', { weightKg: '68.2', pullUps: 9, runSeconds: 272 });
   await createSnapshot('2027-02-01', { weightKg: '70.05', pullUps: 11, pushUps: 41 });
@@ -411,7 +385,6 @@ async function main() {
   await call('/api/account/profile-visibility', { method: 'PATCH', body: { isPublic: true }, jar });
   const publicProfile = await call(`/api/public/profiles/${username}`);
   check('a public profile loads signed out', publicProfile.status === 200, `got ${publicProfile.status}`);
-  check('public payload has the project', publicProfile.json?.project?.name === 'Smoke Project');
   check('public payload has every snapshot', (publicProfile.json?.snapshots ?? []).length === 3);
   check(
     'public payload never carries the email',
@@ -458,7 +431,7 @@ async function main() {
     entryNames.filter((n) => n.startsWith('photos/')).join(', ') || 'none',
   );
 
-  // Import it into a fresh account with no project — the round-trip requirement.
+  // Import it into a fresh account — the round-trip requirement.
   const jar2 = new Jar();
   const username2 = unique('smokeb');
   const email2 = `${username2}@smoke.invalid`;
@@ -484,14 +457,11 @@ async function main() {
   check('preview sees three rows', preview.json?.preview?.counts?.totalRows === 3, JSON.stringify(preview.json?.preview?.counts));
   check('preview sees no invalid rows', preview.json?.preview?.counts?.invalidRows === 0);
   check('preview sees three photos', preview.json?.preview?.counts?.photosPresent === 3);
-  // The staged archive must have written nothing yet. This account has no project, and an import
-  // creates the project as well as the rows, so "still no project" is the strongest single
-  // statement that nothing landed — stronger than an empty snapshot list, which this endpoint
-  // does not return in that state anyway (it answers 404 no_active_project).
+  // The staged archive must have written nothing yet.
   const beforeConfirm = await call('/api/snapshots', { jar: jar2 });
   check(
     'nothing is imported before confirmation',
-    beforeConfirm.status === 404 && beforeConfirm.json?.error?.code === 'no_active_project',
+    beforeConfirm.status === 200 && beforeConfirm.json?.snapshots?.length === 0,
     `${beforeConfirm.status} ${beforeConfirm.text.slice(0, 120)}`,
   );
 
@@ -512,9 +482,6 @@ async function main() {
   check('an untested metric stayed null', restoredSnapshots.find((s) => s.date === '2026-10-13')?.pushUps === null);
   check('markdown source round-tripped', restoredFirst?.notesMarkdown?.includes('# Day one') === true);
   check('the photo came back', Boolean(restoredFirst?.photo?.id));
-  const restoredProject = await call('/api/project', { jar: jar2 });
-  check('project metadata round-tripped', restoredProject.json?.project?.startDate === '2026-08-24');
-  check('duration round-tripped', restoredProject.json?.project?.durationDays === 1000);
 
   // ---------------------------------------------------------------- isolation
   section('Account isolation');
@@ -524,12 +491,6 @@ async function main() {
     crossAccount.status === 404,
     `got ${crossAccount.status}`,
   );
-
-  // ---------------------------------------------------------------- push
-  section('Push configuration');
-  const key = await call('/api/push/public-key', { jar });
-  check('VAPID public key is served', key.status === 200 && typeof key.json?.publicKey === 'string');
-  check('VAPID key looks like a P-256 key', (key.json?.publicKey ?? '').length >= 80, String(key.json?.publicKey?.length));
 
   // ---------------------------------------------------------------- teardown
   if (!keep) {

@@ -3,15 +3,15 @@
  * the API header policy, the CSRF gate, rolling sessions, log redaction and the cleanup job.
  */
 
-import { mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyPluginAsync } from 'fastify';
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, SESSION_COOKIE } from '@ravifi/shared';
-import { testConfig } from '../src/config.js';
+import { loadConfig, testConfig } from '../src/config.js';
 import { createWithTransaction, openDatabase } from '../src/db/connection.js';
-import { appliedVersions, currentSchemaVersion, runMigrations } from '../src/db/migrator.js';
+import { appliedVersions, currentSchemaVersion, listMigrations, runMigrations } from '../src/db/migrator.js';
 import { expiredCleanup, photoGc } from '../src/jobs.js';
 import { createLogger } from '../src/lib/logger.js';
 import { ensureDataDirs, photoDir, photoPath } from '../src/lib/paths.js';
@@ -20,7 +20,6 @@ import {
   fixtureJpeg,
   fixtureZip,
   seedAccount,
-  seedProject,
   seedSnapshot,
   type TestApp,
 } from './helpers/index.js';
@@ -81,13 +80,13 @@ describe('migrations', () => {
       expect(currentSchemaVersion(db)).toBe(0);
 
       const first = runMigrations(db, { nowIso: '2025-03-10T09:00:00.000Z' });
-      expect(first.applied).toEqual([1]);
-      expect(first.version).toBe(1);
+      expect(first.applied).toEqual([1, 2]);
+      expect(first.version).toBe(2);
 
       const second = runMigrations(db, { nowIso: '2025-03-10T09:00:00.000Z' });
       expect(second.applied).toEqual([]);
-      expect(second.version).toBe(1);
-      expect(appliedVersions(db)).toEqual([1]);
+      expect(second.version).toBe(2);
+      expect(appliedVersions(db)).toEqual([1, 2]);
 
       const tables = (
         db
@@ -99,9 +98,6 @@ describe('migrations', () => {
         'accounts',
         'import_stagings',
         'photos',
-        'projects',
-        'push_subscriptions',
-        'reminder_schedule',
         'schema_migrations',
         'sessions',
         'snapshots',
@@ -110,6 +106,89 @@ describe('migrations', () => {
       db.close();
       await rm(dataDir, { recursive: true, force: true });
     }
+  });
+
+  it('002 moves every snapshot from its project to its account, photo included', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'ravifi-migrate-'));
+    const firstOnly = join(dataDir, 'first-only');
+    const config = testConfig({ dataDir });
+    await ensureDataDirs(config);
+    await mkdir(firstOnly);
+    const initial = listMigrations()[0];
+    if (!initial) throw new Error('migration 001 is missing');
+    await copyFile(initial.path, join(firstOnly, initial.name));
+
+    const db = openDatabase(config);
+    const at = '2025-03-10T09:00:00.000Z';
+    try {
+      expect(runMigrations(db, { dir: firstOnly, nowIso: at }).version).toBe(1);
+
+      const account = db.prepare(
+        `INSERT INTO accounts (id, username, username_lower, email, email_lower, password_hash,
+                               email_verified_at, profile_public, created_at, updated_at)
+         VALUES (@id, @id, @id, @id, @id, 'hash', @at, 0, @at, @at)`,
+      );
+      const project = db.prepare(
+        `INSERT INTO projects (id, account_id, name, start_date, duration_days, created_at, updated_at)
+         VALUES (?, ?, 'Ravifi 1000', '2025-01-01', 1000, ?, ?)`,
+      );
+      for (const owner of ['first', 'second', 'empty']) account.run({ id: owner, at });
+      project.run('project-1', 'first', at, at);
+      project.run('project-2', 'second', at, at);
+      project.run('project-3', 'empty', at, at);
+      db.prepare(
+        `INSERT INTO photos (id, account_id, byte_size, width, height, sha256, created_at)
+         VALUES ('photo-1', 'first', 10, 1, 1, 'x', ?)`,
+      ).run(at);
+
+      const snapshot = db.prepare(
+        `INSERT INTO snapshots
+           (id, project_id, snapshot_date, weight_kg, pull_ups, push_ups, pistol_squats_left,
+            pistol_squats_right, run_1km_seconds, notes_markdown, photo_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      snapshot.run('s1', 'project-1', '2025-01-02', '82.40', 0, 21, 15, 16, 420, '# One', 'photo-1', at, at);
+      snapshot.run('s2', 'project-1', '2025-02-02', null, null, null, null, null, null, null, null, at, at);
+      snapshot.run('s3', 'project-2', '2025-01-02', '70', 1, 2, 3, 4, 300, null, null, at, at);
+      const before = db.prepare('SELECT * FROM snapshots ORDER BY id').all() as Record<string, unknown>[];
+
+      expect(runMigrations(db, { nowIso: at }).applied).toEqual([2]);
+
+      const owners: Record<string, string> = { 'project-1': 'first', 'project-2': 'second' };
+      const expected = before.map(({ project_id: projectId, ...rest }) => ({
+        ...rest,
+        account_id: owners[String(projectId)],
+      }));
+      expect(db.prepare('SELECT * FROM snapshots ORDER BY id').all()).toEqual(expected);
+      expect(db.prepare('SELECT id FROM photos').all()).toEqual([{ id: 'photo-1' }]);
+      expect(db.pragma('foreign_key_check')).toEqual([]);
+
+      // The moved rows still hang off the account and the photo the way the schema says.
+      db.prepare("DELETE FROM photos WHERE id = 'photo-1'").run();
+      expect(db.prepare("SELECT photo_id FROM snapshots WHERE id = 's1'").get()).toEqual({ photo_id: null });
+      db.prepare("DELETE FROM accounts WHERE id = 'first'").run();
+      expect(db.prepare('SELECT id FROM snapshots').all()).toEqual([{ id: 's3' }]);
+    } finally {
+      db.close();
+      await rm(dataDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('configuration', () => {
+  it('ignores the VAPID variables an older environment file still sets', () => {
+    const config = loadConfig({
+      RAVIFI_PUBLIC_ORIGIN: 'https://ravifi.example.test',
+      RAVIFI_DATA_DIR: '/tmp/ravifi-config-test',
+      RAVIFI_SMTP_URL: 'memory:',
+      RAVIFI_MAIL_FROM: 'Ravifi <ravifi@example.test>',
+      RAVIFI_SUPPORT_EMAIL: 'support@example.test',
+      RAVIFI_VAPID_PUBLIC_KEY: 'public',
+      RAVIFI_VAPID_PRIVATE_KEY: 'private',
+      RAVIFI_VAPID_SUBJECT: 'mailto:support@example.test',
+    });
+
+    expect(Object.keys(config).join()).not.toMatch(/vapid/i);
   });
 });
 
@@ -161,7 +240,7 @@ describe('health', () => {
     expect(response.json()).toEqual({
       status: 'ok',
       buildId: expect.any(String),
-      schemaVersion: 1,
+      schemaVersion: 2,
       now: '2025-03-10T09:00:00.000Z',
     });
   });
@@ -280,7 +359,7 @@ describe('sessions', () => {
     });
     expect(signedIn.statusCode).toBe(200);
 
-    // An unverified account holds a session but may not reach project or snapshot data.
+    // An unverified account holds a session but may not reach snapshot data.
     const gated = await t.app.inject({
       method: 'GET',
       url: '/api/probe/verified',
@@ -405,7 +484,6 @@ describe('photo-gc', () => {
   it('collects unreferenced rows and orphan files while sparing live and in-flight ones', async () => {
     const t = await makeApp({ now: '2025-03-10T09:00:00.000Z' });
     const account = await seedAccount(t);
-    await seedProject(t, account.id, { startDate: '2025-03-01', durationDays: 100 });
     const snapshot = await seedSnapshot(t, account.id, { date: '2025-03-05', photo: true });
     const referencedId = snapshot.photo?.id;
     expect(referencedId).toBeDefined();

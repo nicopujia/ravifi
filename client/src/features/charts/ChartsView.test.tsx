@@ -10,21 +10,12 @@
  */
 
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ProjectDto, SnapshotDto } from '@ravifi/shared';
+import type { SnapshotDto } from '@ravifi/shared';
 import { describe, expect, it } from 'vitest';
 
 import { ViewerProvider, type Viewer } from '../../lib/viewer';
 import { CHART_EMPTY_MESSAGE } from './chartModel';
 import { ChartsView } from './ChartsView';
-
-const project: ProjectDto = {
-  id: 'p1',
-  name: 'A thousand days',
-  startDate: '2026-01-01',
-  durationDays: 1000,
-  firstDate: '2026-01-01',
-  lastDate: '2028-09-26',
-};
 
 const TITLES = ['Weight', 'Pull-ups', 'Push-ups', 'Pistol squats', '1 km run time'];
 
@@ -56,7 +47,7 @@ const blankSnapshot: SnapshotDto = {
 
 describe('ChartsView', () => {
   it('renders all five charts for an owner with no snapshots at all', () => {
-    const html = render({ kind: 'owner', project, snapshots: [] });
+    const html = render({ kind: 'owner', snapshots: [] });
     for (const title of TITLES) expect(html, title).toContain(title);
     // Each of the five carries the per-metric no-data state, and no page-level one replaces them.
     expect(occurrences(html, CHART_EMPTY_MESSAGE)).toBe(5);
@@ -64,13 +55,13 @@ describe('ChartsView', () => {
   });
 
   it('renders the same five for a public visitor with no snapshots', () => {
-    const html = render({ kind: 'public', username: 'ada', project, snapshots: [] });
+    const html = render({ kind: 'public', username: 'ada', snapshots: [] });
     for (const title of TITLES) expect(html, title).toContain(title);
     expect(occurrences(html, CHART_EMPTY_MESSAGE)).toBe(5);
   });
 
   it('treats a journal of value-less snapshots exactly the same way', () => {
-    const html = render({ kind: 'owner', project, snapshots: [blankSnapshot] });
+    const html = render({ kind: 'owner', snapshots: [blankSnapshot] });
     for (const title of TITLES) expect(html, title).toContain(title);
     expect(occurrences(html, CHART_EMPTY_MESSAGE)).toBe(5);
   });

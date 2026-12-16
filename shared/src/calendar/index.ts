@@ -6,27 +6,11 @@
  * Gregorian epoch-day integers (`days since 1970-01-01`), so results are
  * identical in the browser, on the server, and in tests.
  *
- * See `functional/01-product-scope.md` § Project calendar and
- * `architecture/03-shared-domain-core.md` § calendar/.
+ * See `architecture/03-shared-domain-core.md` § calendar/.
  */
 
 /** A calendar date in `YYYY-MM-DD` form. */
 export type DateString = string;
-
-/** The calendar definition of a project: Day 1 plus a positive day count. */
-export interface ProjectCalendar {
-  startDate: DateString;
-  durationDays: number;
-}
-
-/** The inclusive first/last calendar dates covered by a project. */
-export interface ProjectRange {
-  firstDate: DateString;
-  lastDate: DateString;
-}
-
-/** Reminders and milestone UI fire on every project day divisible by this. */
-export const MILESTONE_INTERVAL_DAYS = 50;
 
 /** `0000-01-01`, the earliest date representable as a 4-digit `DateString`. */
 const MIN_EPOCH_DAY = -719528;
@@ -175,117 +159,4 @@ export function compareDates(a: DateString, b: DateString): number {
   if (left < right) return -1;
   if (left > right) return 1;
   return 0;
-}
-
-function assertDuration(durationDays: number): void {
-  if (!Number.isInteger(durationDays) || durationDays < 1) {
-    throw new RangeError(`Project duration must be a positive integer: ${String(durationDays)}`);
-  }
-}
-
-/**
- * The inclusive calendar span of a project. The last date is the start date
- * plus `durationDays - 1` days (`functional/01` § Project calendar).
- *
- * @throws RangeError when the start date or duration is invalid.
- */
-export function projectRange(project: ProjectCalendar): ProjectRange {
-  assertDuration(project.durationDays);
-  const firstEpochDay = toEpochDay(project.startDate);
-  return {
-    firstDate: fromEpochDay(firstEpochDay),
-    lastDate: fromEpochDay(firstEpochDay + project.durationDays - 1),
-  };
-}
-
-/**
- * True when a project's whole inclusive range can be written as `DateString`s.
- *
- * The calendar is representable from `0000-01-01` to `9999-12-31`, so a start
- * date near the end of it plus a long enough duration describes a last date
- * that does not exist as a `DateString`. {@link projectRange} throws for such a
- * project, which is right for a domain invariant and wrong for untrusted input:
- * a validator has to be able to *ask* rather than to catch. Both the project
- * form and the CSV project row use this so an unusable range is a normal
- * rejection, never a 500.
- */
-export function isRepresentableProjectRange(project: {
-  startDate: string;
-  durationDays: number;
-}): boolean {
-  const { startDate, durationDays } = project;
-  if (!Number.isInteger(durationDays) || durationDays < 1) return false;
-  if (!isValidDateString(startDate)) return false;
-  return toEpochDay(startDate) + durationDays - 1 <= MAX_EPOCH_DAY;
-}
-
-/**
- * The 1-based project day of a calendar date: `date - startDate + 1`.
- *
- * The result is **not** clamped to the project: dates before Day 1 yield zero
- * or negative numbers and dates after the last day exceed `durationDays`.
- * Callers that need containment use {@link isWithinProject}.
- *
- * @throws RangeError when either date is invalid.
- */
-export function projectDay(date: DateString, project: ProjectCalendar): number {
-  return toEpochDay(date) - toEpochDay(project.startDate) + 1;
-}
-
-/**
- * Inverse of {@link projectDay}: the calendar date of a 1-based project day.
- * Also the reminder rule of `functional/05` § Schedule — Day `N` is the start
- * date plus `N - 1` days.
- *
- * @throws RangeError when `day` is not an integer or the start date is invalid.
- */
-export function dateForProjectDay(day: number, project: ProjectCalendar): DateString {
-  if (!Number.isInteger(day)) {
-    throw new RangeError(`Project day must be an integer: ${String(day)}`);
-  }
-  return fromEpochDay(toEpochDay(project.startDate) + day - 1);
-}
-
-/**
- * True when `date` falls inside the project's inclusive range. Invalid date
- * strings and non-positive durations are simply "not within" rather than errors,
- * so this can guard untrusted input.
- */
-export function isWithinProject(date: DateString, project: ProjectCalendar): boolean {
-  if (!isValidDateString(date)) return false;
-  const { durationDays } = project;
-  if (!Number.isInteger(durationDays) || durationDays < 1) return false;
-  const day = projectDay(date, project);
-  return day >= 1 && day <= durationDays;
-}
-
-/**
- * The positive multiples of {@link MILESTONE_INTERVAL_DAYS} up to and including
- * `durationDays`, ascending. A duration under 50 has no milestones
- * (`functional/05` § Schedule).
- */
-export function milestoneDays(durationDays: number): number[] {
-  if (!Number.isInteger(durationDays) || durationDays < MILESTONE_INTERVAL_DAYS) return [];
-  const days: number[] = [];
-  for (let day = MILESTONE_INTERVAL_DAYS; day <= durationDays; day += MILESTONE_INTERVAL_DAYS) {
-    days.push(day);
-  }
-  return days;
-}
-
-/**
- * The input dates that fall outside the project's inclusive range, in input
- * order and de-duplicated. Boundary dates are inside, so they never appear.
- * Used as the blocking-date list for project edits and import preview.
- */
-export function snapshotsOutsideRange(dates: DateString[], project: ProjectCalendar): DateString[] {
-  const outside: DateString[] = [];
-  const seen = new Set<DateString>();
-  for (const date of dates) {
-    if (seen.has(date)) continue;
-    if (isWithinProject(date, project)) continue;
-    seen.add(date);
-    outside.push(date);
-  }
-  return outside;
 }

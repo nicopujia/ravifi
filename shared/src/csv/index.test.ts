@@ -5,25 +5,19 @@ import {
   V1_COLUMNS,
   V1_COLUMN_NAMES,
   detectRecordType,
-  parseProjectRow,
   parseSnapshotRow,
   photoPathForDate,
   resolveHeaders,
-  serializeProjectRow,
   serializeSnapshotRow,
-  type CsvProjectRow,
   type CsvSnapshotRow,
   type RowIssue,
   type RowParseResult,
 } from './index.js';
 
-/** The fourteen names of `functional/07-import-export.md` § Version 1 CSV schema, in export order. */
+/** The eleven names of `functional/07-import-export.md` § Version 1 CSV schema, in export order. */
 const EXPECTED_COLUMN_NAMES = [
   'format_version',
   'record_type',
-  'project_name',
-  'project_start_date',
-  'project_duration_days',
   'snapshot_date',
   'weight_kg',
   'pull_ups',
@@ -34,12 +28,6 @@ const EXPECTED_COLUMN_NAMES = [
   'notes_markdown',
   'photo_file',
 ];
-
-const projectRow: CsvProjectRow = {
-  projectName: 'The 1000-Day Project',
-  startDate: '2026-08-24',
-  durationDays: 1000,
-};
 
 const fullSnapshot: CsvSnapshotRow = {
   date: '2026-09-12',
@@ -87,7 +75,7 @@ function withOverrides(
 }
 
 describe('V1_COLUMNS', () => {
-  it('lists the fourteen column names in export order', () => {
+  it('lists the eleven column names in export order', () => {
     expect(V1_COLUMN_NAMES).toEqual(EXPECTED_COLUMN_NAMES);
     expect(V1_COLUMNS.map((column) => column.name)).toEqual(EXPECTED_COLUMN_NAMES);
   });
@@ -96,14 +84,8 @@ describe('V1_COLUMNS', () => {
     for (const column of V1_COLUMNS) {
       expect(column.description.length).toBeGreaterThan(0);
       expect(column.serialization.length).toBeGreaterThan(0);
-      expect(['project', 'snapshot', 'both']).toContain(column.appliesTo);
-      expect(['required', 'optional', 'blank']).toContain(column.requirement);
+      expect(['required', 'optional']).toContain(column.requirement);
     }
-  });
-
-  it('applies the version and type columns to both record types', () => {
-    const both = V1_COLUMNS.filter((column) => column.appliesTo === 'both').map((c) => c.name);
-    expect(both).toEqual(['format_version', 'record_type']);
   });
 
   it('fixes the format version at 1', () => {
@@ -115,6 +97,11 @@ describe('resolveHeaders', () => {
   it('accepts a shuffled header list carrying an unknown extra column', () => {
     const shuffled = [...EXPECTED_COLUMN_NAMES].reverse();
     expect(resolveHeaders([...shuffled, 'exported_by'])).toEqual({ ok: true });
+  });
+
+  it('accepts the project columns of an older export as extra columns', () => {
+    const older = ['project_name', 'project_start_date', 'project_duration_days'];
+    expect(resolveHeaders([...EXPECTED_COLUMN_NAMES, ...older])).toEqual({ ok: true });
   });
 
   it('rejects a missing column and names it', () => {
@@ -144,8 +131,8 @@ describe('resolveHeaders', () => {
 });
 
 describe('detectRecordType', () => {
-  it('reads both defined record types', () => {
-    expect(detectRecordType(serializeProjectRow(projectRow))).toBe('project');
+  it('reads a snapshot row and the project row of an older export', () => {
+    expect(detectRecordType({ record_type: 'project' })).toBe('project');
     expect(detectRecordType(serializeSnapshotRow(fullSnapshot))).toBe('snapshot');
   });
 
@@ -166,110 +153,6 @@ describe('photoPathForDate', () => {
   });
 });
 
-describe('project row round trip', () => {
-  it('serializes every column and leaves snapshot columns blank', () => {
-    const record = serializeProjectRow(projectRow);
-    expect(Object.keys(record)).toEqual(EXPECTED_COLUMN_NAMES);
-    expect(record).toMatchObject({
-      format_version: '1',
-      record_type: 'project',
-      project_name: 'The 1000-Day Project',
-      project_start_date: '2026-08-24',
-      project_duration_days: '1000',
-      snapshot_date: '',
-      weight_kg: '',
-      photo_file: '',
-    });
-  });
-
-  it('parses back to the same row', () => {
-    expect(expectValue(parseProjectRow(serializeProjectRow(projectRow)))).toEqual(projectRow);
-  });
-});
-
-describe('parseProjectRow', () => {
-  const valid = serializeProjectRow(projectRow);
-
-  it('rejects an unsupported format version', () => {
-    const issues = expectIssues(parseProjectRow(withOverrides(valid, { format_version: '2' })));
-    expect(issues).toContainEqual({ field: 'formatVersion', code: 'format_version_unsupported' });
-  });
-
-  it('rejects a row typed as something else', () => {
-    const issues = expectIssues(parseProjectRow(withOverrides(valid, { record_type: 'snapshot' })));
-    expect(codesOf(issues)).toContain('record_type_unknown');
-  });
-
-  it('requires a nonblank name and trims it', () => {
-    expect(codesOf(expectIssues(parseProjectRow(withOverrides(valid, { project_name: '   ' })))))
-      .toContain('project_name_required');
-    const trimmed = expectValue(parseProjectRow(withOverrides(valid, { project_name: '  Cut  ' })));
-    expect(trimmed.projectName).toBe('Cut');
-  });
-
-  it('requires an ISO start date', () => {
-    for (const value of ['', '24/08/2026', '2026-13-01', '2026-02-30']) {
-      const issues = expectIssues(parseProjectRow(withOverrides(valid, { project_start_date: value })));
-      expect(codesOf(issues)).toContain('project_start_date_invalid');
-    }
-  });
-
-  it('requires a positive whole duration', () => {
-    for (const value of ['', '0', '-5', '12.5', '1e3', '  ']) {
-      const issues = expectIssues(
-        parseProjectRow(withOverrides(valid, { project_duration_days: value })),
-      );
-      expect(codesOf(issues)).toContain('project_duration_invalid');
-    }
-    expect(
-      expectValue(parseProjectRow(withOverrides(valid, { project_duration_days: '1' }))).durationDays,
-    ).toBe(1);
-  });
-
-  it('rejects a duration whose last day leaves the representable calendar', () => {
-    // `functional/07` § Project-row validation makes an invalid project row a FILE-LEVEL error.
-    // A duration like this passes "positive whole number" and still describes a project whose
-    // range cannot be computed, so it has to be an issue here rather than a crash in the preview.
-    const issues = expectIssues(
-      parseProjectRow(withOverrides(valid, { project_duration_days: '99999999' })),
-    );
-    expect(codesOf(issues)).toContain('project_duration_invalid');
-
-    const late = expectIssues(
-      parseProjectRow(
-        withOverrides(valid, { project_start_date: '9999-12-31', project_duration_days: '2' }),
-      ),
-    );
-    expect(codesOf(late)).toContain('project_duration_invalid');
-  });
-
-  it('rejects a project row that carries snapshot data', () => {
-    const issues = expectIssues(
-      parseProjectRow(withOverrides(valid, { snapshot_date: '2026-09-12', pull_ups: '4' })),
-    );
-    expect(issues).toContainEqual({ field: 'date', code: 'snapshot_columns_not_blank' });
-    expect(issues).toContainEqual({ field: 'pullUps', code: 'snapshot_columns_not_blank' });
-  });
-
-  it('collects every issue instead of stopping at the first', () => {
-    const issues = expectIssues(
-      parseProjectRow({
-        format_version: '9',
-        record_type: 'project',
-        project_name: '',
-        project_start_date: 'nope',
-        project_duration_days: '0',
-      }),
-    );
-    expect(codesOf(issues)).toEqual([
-      'format_version_unsupported',
-      'project_name_required',
-      'project_start_date_invalid',
-      'project_duration_invalid',
-    ]);
-  });
-});
-
 describe('snapshot row round trip', () => {
   it('serializes every filled field', () => {
     const record = serializeSnapshotRow(fullSnapshot);
@@ -277,9 +160,6 @@ describe('snapshot row round trip', () => {
     expect(record).toEqual({
       format_version: '1',
       record_type: 'snapshot',
-      project_name: '',
-      project_start_date: '',
-      project_duration_days: '',
       snapshot_date: '2026-09-12',
       weight_kg: '82.4',
       pull_ups: '12',
@@ -343,28 +223,9 @@ describe('parseSnapshotRow', () => {
     expect(codesOf(issues)).toContain('record_type_unknown');
   });
 
-  it('rejects a snapshot row that fills a project column', () => {
-    const issues = expectIssues(
-      parseSnapshotRow(withOverrides(valid, { project_name: 'The 1000-Day Project' })),
-    );
-    expect(issues).toContainEqual({ field: 'name', code: 'project_columns_not_blank' });
-  });
-
-  it('rejects every filled project column, not just the first', () => {
-    const issues = expectIssues(
-      parseSnapshotRow(
-        withOverrides(valid, {
-          project_name: 'X',
-          project_start_date: '2026-08-24',
-          project_duration_days: '1000',
-        }),
-      ),
-    );
-    expect(codesOf(issues)).toEqual([
-      'project_columns_not_blank',
-      'project_columns_not_blank',
-      'project_columns_not_blank',
-    ]);
+  it('rejects a project row, which carries no snapshot', () => {
+    const issues = expectIssues(parseSnapshotRow(withOverrides(valid, { record_type: 'project' })));
+    expect(codesOf(issues)).toContain('record_type_unknown');
   });
 
   it('requires a valid snapshot date', () => {
@@ -429,7 +290,7 @@ describe('parseSnapshotRow', () => {
     expect(parsed).toEqual(fullSnapshot);
   });
 
-  it('does not range-check the date or resolve the photo', () => {
+  it('accepts any calendar date and does not resolve the photo', () => {
     const parsed = expectValue(
       parseSnapshotRow(
         withOverrides(valid, { snapshot_date: '1999-01-01', photo_file: '../secrets.jpg' }),

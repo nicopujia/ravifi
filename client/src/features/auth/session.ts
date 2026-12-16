@@ -8,8 +8,7 @@
  *    with the account the server just returned, so no view has to guess while `GET /api/session`
  *    is in flight.
  * 2. Where a fresh session belongs is decided from that same projection rather than by bouncing
- *    through the guards: an unverified account goes to `/verify-email`, a verified account with no
- *    project to `/setup`, and everyone else to the timeline
+ *    through the guards: an unverified account goes to `/verify-email` and everyone else to the timeline
  *    (`architecture/06-client-architecture.md` § Route table).
  */
 
@@ -33,7 +32,6 @@ export function useAdoptSession(): (account: AccountDto) => void {
 /** The first route this account can actually use. */
 export function destinationFor(account: AccountDto): string {
   if (!account.emailVerified) return '/verify-email';
-  if (!account.hasProject) return '/setup';
   return '/timeline';
 }
 

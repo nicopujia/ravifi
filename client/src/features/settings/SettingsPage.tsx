@@ -3,8 +3,8 @@
  *
  * Settings is the calm part of the product: one column, one heading, a way back to the index, and
  * sections that name themselves. Keeping the chrome here means each view is only the thing it
- * actually does — a project form, a visibility toggle, an import — and that the five sections read
- * as one place rather than five pages that happen to share a URL prefix.
+ * actually does — a visibility toggle, an import, a username — and that the sections read
+ * as one place rather than separate pages that happen to share a URL prefix.
  */
 
 import type { ReactElement, ReactNode } from 'react';

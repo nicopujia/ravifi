@@ -3,8 +3,8 @@
  * infrastructure interface the rest of the server programs against.
  *
  * Nothing in here reads the environment, the wall clock, or the filesystem: these are the seams
- * that let `architecture/13-testing-strategy.md` substitute a fixed clock and in-memory mail/push
- * transports without touching production code.
+ * that let `architecture/13-testing-strategy.md` substitute a fixed clock and an in-memory mail
+ * transport without touching production code.
  */
 
 import type Database from 'better-sqlite3';
@@ -52,9 +52,6 @@ export interface Config {
   smtpUrl: string;
   mailFrom: string;
   supportEmail: string;
-  vapidPublicKey: string;
-  vapidPrivateKey: string;
-  vapidSubject: string;
   maxPhotoBytes: number;
   maxImportBytes: number;
   sessionTtlDays: number;
@@ -82,25 +79,6 @@ export interface MailMessage {
 
 export interface Mailer {
   send(message: MailMessage): Promise<void>;
-}
-
-/** One Web Push delivery attempt (`architecture/09-reminders-and-push.md` § Transport). */
-export interface PushDelivery {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  payload: unknown;
-  ttlSeconds: number;
-  topic?: string;
-}
-
-/**
- * `gone` is `true` for `404`/`410`, the two statuses that mean the installation no longer exists
- * and its subscription row must be deleted.
- */
-export type PushSendResult = { ok: true } | { ok: false; statusCode: number; gone: boolean };
-
-export interface PushTransport {
-  send(delivery: PushDelivery): Promise<PushSendResult>;
 }
 
 /** The canonical processed JPEG of `architecture/07-photos-and-media.md`. */
@@ -152,7 +130,6 @@ export interface Deps {
   repos: Repositories;
   media: MediaService;
   mail: Mailer;
-  push: PushTransport;
   /** `BEGIN IMMEDIATE` … `COMMIT`; a nested call joins the open transaction. */
   withTransaction<T>(fn: () => T): T;
 }

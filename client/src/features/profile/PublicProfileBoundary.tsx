@@ -3,7 +3,7 @@
  * (`functional/06-public-experience-and-pwa.md` § Public-profile content).
  *
  * Every `/u/:username` route renders inside this boundary, which is what lets the four public
- * views BE the owner's views. `usePublicProfile` returns the username, the project and the
+ * views BE the owner's views. `usePublicProfile` returns the username and the
  * complete newest-first snapshot list in one request, and they become a `Viewer` of kind
  * `'public'`; `TimelineView`, `SnapshotDetail`, `CompareView` and `ChartsView` then read exactly
  * the same context they read for the owner. There is no second component tree, and no view here
@@ -13,7 +13,7 @@
  *
  * 1. **Owner controls are structurally absent.** The public routes mount no owner container and
  *    pass no action slot, so there is nothing to hide with CSS and nothing to filter at render
- *    time. Account email, notification settings, privacy controls, project editing and every
+ *    time. Account email, privacy controls and every
  *    snapshot create/edit/import/export/delete action simply have no mount point on this page.
  * 2. **One generic unavailable result.** The server answers a private, missing, deleted or
  *    obsolete username with the same 404, and this boundary renders the same page for all of
@@ -27,7 +27,6 @@
 
 import type { ReactElement, ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { ProjectDto } from '@ravifi/shared';
 import { Banner, Button, EmptyState, LinkButton } from '../../ui';
 import { RouteFallback } from '../../app/RouteFallback';
 import { ApiError } from '../../lib/api';
@@ -93,20 +92,13 @@ function LoadProblem(props: { error: unknown; onRetry(): void }): ReactElement {
 /**
  * What this page is, in plain words, under whatever view is being read.
  *
- * The frame above already names the username and says the page is read only; this states the
- * project it belongs to and that Ravifi is the thing it was published with, with the one link a
+ * The frame above already names the username and says the page is read only; this states
+ * that Ravifi is the thing it was published with, with the one link a
  * visitor might want — the landing page. It is the only outbound destination on a public profile.
  */
-function ProfileNote({
-  username,
-  project,
-}: {
-  username: string;
-  project: ProjectDto;
-}): ReactElement {
+function ProfileNote({ username }: { username: string }): ReactElement {
   return (
     <aside className={styles.note} aria-label="About this page">
-      <p className={styles.noteProject}>{project.name}</p>
       <p>
         A Ravifi journal shared by {username}, published read only. It shows what its author chose
         to publish and nothing here can be changed.
@@ -151,13 +143,13 @@ export function PublicProfileBoundary({
 
   if (profile.isPending) return <RouteFallback label={label} />;
 
-  const { username: displayName, project, snapshots } = profile.data;
+  const { username: displayName, snapshots } = profile.data;
 
   return (
-    <ViewerProvider viewer={{ kind: 'public', username: displayName, project, snapshots }}>
+    <ViewerProvider viewer={{ kind: 'public', username: displayName, snapshots }}>
       <div className={styles.profile}>
         {children}
-        <ProfileNote username={displayName} project={project} />
+        <ProfileNote username={displayName} />
       </div>
     </ViewerProvider>
   );

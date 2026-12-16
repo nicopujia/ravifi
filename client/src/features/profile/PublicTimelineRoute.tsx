@@ -3,7 +3,7 @@
  * (`functional/06-public-experience-and-pwa.md` § Public-profile content).
  *
  * It renders {@link TimelineView}: the same component, the same order (newest first, by calendar
- * date, from `sortNewestFirst`), the same cards with the same photos, project-day and
+ * date, from `sortNewestFirst`), the same cards with the same photos,
  * calendar-date labels and filled measurements the owner sees. A photo-less imported snapshot
  * shows the kit's clear no-photo state rather than being dropped from the list.
  *

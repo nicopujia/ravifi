@@ -19,7 +19,6 @@ import {
   createTestApp,
   fixtureJpeg,
   seedAccount,
-  seedProject,
   seedSnapshot,
   signedInHeaders,
   type SeededAccount,
@@ -129,11 +128,6 @@ async function save(
 async function setUp(): Promise<{ t: TestApp; account: SeededAccount }> {
   const t = await makeApp();
   const account = await seedAccount(t, { verified: true });
-  await seedProject(t, account.id, {
-    name: 'Ravifi 100',
-    startDate: '2025-01-01',
-    durationDays: 100,
-  });
   return { t, account };
 }
 
@@ -201,31 +195,29 @@ describe('POST /api/snapshots', () => {
     expect(empty.statusCode).toBe(409);
     expect(body<ApiErrorBody>(empty.payload).error.code).toBe('photo_required');
 
-    expect(t.deps.repos.snapshots.listDates(await projectId(t, account))).toEqual([]);
+    expect(t.deps.repos.snapshots.listDates(account.id)).toEqual([]);
   });
 
-  it('rejects a date outside the active project range', async () => {
+  it('accepts any calendar date and rejects a date that does not exist', async () => {
     const { t, account } = await setUp();
 
-    for (const date of ['2024-12-31', '2025-04-11']) {
-      const response = await save(t, account, 'POST', '/api/snapshots', {
-        payload: input({ date }),
-        photo: await fixtureJpeg(),
-      });
-      expect(response.statusCode).toBe(400);
-      const { error } = body<ApiErrorBody>(response.payload);
-      expect(error.code).toBe('validation_failed');
-      expect(error.fields).toEqual({ date: 'date_outside_project' });
-    }
-
-    // Both boundary days are inside.
-    for (const date of ['2025-01-01', '2025-04-10']) {
+    for (const date of ['1999-12-31', '2024-02-29', '2031-07-04']) {
       const response = await save(t, account, 'POST', '/api/snapshots', {
         payload: input({ date }),
         photo: await fixtureJpeg(),
       });
       expect(response.statusCode).toBe(201);
+      expect(body<SnapshotResponse>(response.payload).snapshot.date).toBe(date);
     }
+
+    const response = await save(t, account, 'POST', '/api/snapshots', {
+      payload: input({ date: '2025-02-29' }),
+      photo: await fixtureJpeg(),
+    });
+    expect(response.statusCode).toBe(400);
+    const { error } = body<ApiErrorBody>(response.payload);
+    expect(error.code).toBe('validation_failed');
+    expect(error.fields).toEqual({ date: 'date_invalid_format' });
   });
 
   it('never merges or overwrites a taken date', async () => {
@@ -243,7 +235,7 @@ describe('POST /api/snapshots', () => {
     expect(error.details).toEqual({ snapshotId: existing.id, date: '2025-02-02' });
     // The occupant is untouched and no second row appeared.
     expect(t.deps.repos.snapshots.findById(account.id, existing.id)?.pullUps).toBe(5);
-    expect(t.deps.repos.snapshots.countByProject(await projectId(t, account))).toBe(1);
+    expect(t.deps.repos.snapshots.countByAccount(account.id)).toBe(1);
   });
 
   it('rejects a non-canonical weight with the shared field code', async () => {
@@ -280,18 +272,6 @@ describe('POST /api/snapshots', () => {
     expect(body<ApiErrorBody>(json.payload).error.code).toBe('validation_failed');
   });
 
-  it('answers 404 no_active_project before project setup', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t, { verified: true });
-
-    const response = await save(t, account, 'POST', '/api/snapshots', {
-      photo: await fixtureJpeg(),
-    });
-
-    expect(response.statusCode).toBe(404);
-    expect(body<ApiErrorBody>(response.payload).error.code).toBe('no_active_project');
-  });
-
   it('rejects an image the processor cannot decode', async () => {
     const { t, account } = await setUp();
 
@@ -307,12 +287,6 @@ describe('POST /api/snapshots', () => {
 /* ------------------------------------------------------------------ *
  * Read
  * ------------------------------------------------------------------ */
-
-async function projectId(t: TestApp, account: SeededAccount): Promise<string> {
-  const project = t.deps.repos.projects.findByAccountId(account.id);
-  if (!project) throw new Error('the seeded account has no project');
-  return project.id;
-}
 
 describe('GET /api/snapshots', () => {
   it('returns the complete list newest first, notes included, without pagination', async () => {
@@ -340,7 +314,6 @@ describe('GET /api/snapshots', () => {
   it('never leaks another account’s snapshot, as a 404 rather than a 403', async () => {
     const { t, account } = await setUp();
     const stranger = await seedAccount(t, { verified: true });
-    await seedProject(t, stranger.id, { startDate: '2025-01-01', durationDays: 100 });
     const theirs = await seedSnapshot(t, stranger.id, { date: '2025-01-09' });
 
     const response = await t.app.inject({
@@ -445,7 +418,7 @@ describe('PATCH /api/snapshots/:snapshotId', () => {
     expect(await t.deps.media.exists(oldPhotoId)).toBe(false);
   });
 
-  it('moves a snapshot to a free in-range date', async () => {
+  it('moves a snapshot to a free date', async () => {
     const { t, account } = await setUp();
     const seeded = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: true });
 
@@ -455,7 +428,7 @@ describe('PATCH /api/snapshots/:snapshotId', () => {
 
     expect(response.statusCode).toBe(200);
     expect(body<SnapshotResponse>(response.payload).snapshot.date).toBe('2025-02-20');
-    expect(t.deps.repos.snapshots.listDates(await projectId(t, account))).toEqual(['2025-02-20']);
+    expect(t.deps.repos.snapshots.listDates(account.id)).toEqual(['2025-02-20']);
   });
 
   it('refuses to move a snapshot onto an occupied date', async () => {
@@ -474,27 +447,24 @@ describe('PATCH /api/snapshots/:snapshotId', () => {
     expect(t.deps.repos.snapshots.findById(account.id, moving.id)?.date).toBe('2025-01-09');
   });
 
-  it('rejects a date outside the project and never leaves the old photo unlinked', async () => {
+  it('rejects an invalid date and never leaves the old photo unlinked', async () => {
     const { t, account } = await setUp();
     const seeded = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: true });
     const photoId = seeded.photo?.id ?? '';
 
     const response = await save(t, account, 'PATCH', `/api/snapshots/${seeded.id}`, {
-      payload: input({ date: '2026-01-01' }),
+      payload: input({ date: '2025-02-30' }),
       photo: await fixtureJpeg(),
     });
 
     expect(response.statusCode).toBe(400);
-    expect(body<ApiErrorBody>(response.payload).error.fields).toEqual({
-      date: 'date_outside_project',
-    });
+    expect(body<ApiErrorBody>(response.payload).error.fields).toEqual({ date: 'date_invalid_format' });
     expect(await t.deps.media.exists(photoId)).toBe(true);
   });
 
   it('answers 404 for another account’s snapshot id', async () => {
     const { t, account } = await setUp();
     const stranger = await seedAccount(t, { verified: true });
-    await seedProject(t, stranger.id, { startDate: '2025-01-01', durationDays: 100 });
     const theirs = await seedSnapshot(t, stranger.id, { date: '2025-01-09', photo: true });
 
     const response = await save(t, account, 'PATCH', `/api/snapshots/${theirs.id}`, {
@@ -547,7 +517,6 @@ describe('DELETE /api/snapshots/:snapshotId', () => {
   it('answers 404 for another account’s snapshot and leaves it alone', async () => {
     const { t, account } = await setUp();
     const stranger = await seedAccount(t, { verified: true });
-    await seedProject(t, stranger.id, { startDate: '2025-01-01', durationDays: 100 });
     const theirs = await seedSnapshot(t, stranger.id, { date: '2025-01-09', photo: true });
 
     const response = await t.app.inject({

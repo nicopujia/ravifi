@@ -27,6 +27,6 @@ createRoot(container).render(
   </StrictMode>,
 );
 
-// Registration is what makes offline shell loading and push delivery possible. A browser without
+// Registration is what makes offline shell loading possible. A browser without
 // service workers simply keeps working online-only.
 registerSW({ immediate: true });

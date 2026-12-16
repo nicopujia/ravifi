@@ -3,7 +3,7 @@
  * semantics, § Date behavior and uniqueness).
  *
  * Everything here is a value transformation with no React and no I/O, so the rules that are easy
- * to get wrong — what "blank" means, which date a new snapshot opens on, when a form counts as
+ * to get wrong — what "blank" means, which day today is, when a form counts as
  * changed — are readable in one place and testable without a DOM.
  *
  * String-to-`SnapshotInput` conversion is deliberately absent: `parseSnapshotFormValues` in
@@ -12,14 +12,10 @@
  */
 
 import {
-  compareDates,
   formatDateString,
-  isValidDateString,
-  isWithinProject,
   reps,
   runTime,
   type DateString,
-  type ProjectDto,
   type SnapshotDto,
   type SnapshotFormValues,
   type SnapshotInput,
@@ -72,32 +68,6 @@ export function todayLocalDate(now: Date = new Date()): DateString {
   });
 }
 
-/**
- * The date a new snapshot opens on: today when today is inside the project, otherwise the nearest
- * project day — Day 1 before it starts, the last day after it ends
- * (`functional/03` § Date behavior and uniqueness).
- */
-export function initialSnapshotDate(project: ProjectDto, today: DateString): DateString {
-  if (compareDates(today, project.firstDate) < 0) return project.firstDate;
-  if (compareDates(today, project.lastDate) > 0) return project.lastDate;
-  return today;
-}
-
-/**
- * The date a `/snapshots/new?date=` deep link asks for, or `null`.
- *
- * Every milestone push carries `?date=<milestone>` (`architecture/09` § Notification payload)
- * because `functional/05` § Snapshot-independent ritual requires activating the notification to
- * open Ravifi at *the milestone date's* snapshot flow — not at whatever day it happens to be when
- * the notification is finally tapped, which can be hours or days later. A link that is malformed
- * or points outside the project is ignored rather than trusted: it is a URL, so anyone can type
- * one.
- */
-export function deepLinkSnapshotDate(project: ProjectDto, raw: string | null): DateString | null {
-  if (raw === null || !isValidDateString(raw)) return null;
-  return isWithinProject(raw, project) ? raw : null;
-}
-
 /** A stored snapshot as the raw strings the inputs hold. `null` is blank, and `0` is `'0'`. */
 export function formValuesForSnapshot(snapshot: SnapshotDto): SnapshotFormValues {
   return {
@@ -124,7 +94,7 @@ export function valuesEqual(a: SnapshotFormValues, b: SnapshotFormValues): boole
   return FIELD_KEYS.every((key) => a[key] === b[key]);
 }
 
-/** The snapshot occupying a calendar date, if any. Dates are unique within a project. */
+/** The snapshot occupying a calendar date, if any. Dates are unique within an account. */
 export function snapshotForDate(
   snapshots: readonly SnapshotDto[],
   date: DateString,

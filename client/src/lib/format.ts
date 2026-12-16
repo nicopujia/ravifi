@@ -2,15 +2,12 @@
  * Display formatting layered on top of `@ravifi/shared`.
  *
  * The shared codecs own canonical values and their unit-free display forms; nothing here changes
- * a codec's output. What lives here is locale presentation of calendar dates and the project-day
- * labels the whole product shows, so "Day 237 of 1000" is written once
- * (`architecture/03-shared-domain-core.md` § Rules).
- *
- * Day numbers always come from `projectDay()`; this module never does date arithmetic of its own.
+ * a codec's output. What lives here is locale presentation of calendar dates
+ * (`architecture/03-shared-domain-core.md` § Rules); this module never does date arithmetic of its
+ * own.
  */
 
-import { isValidDateString, parseDateString, projectDay, type DateString } from '@ravifi/shared';
-import type { ProjectDto } from '@ravifi/shared';
+import { fromEpochDay, parseDateString, toEpochDay, type DateString } from '@ravifi/shared';
 
 /**
  * A `YYYY-MM-DD` string is a calendar day, not an instant. It is read at UTC noon and formatted in
@@ -45,14 +42,33 @@ export function formatCalendarDateLong(date: DateString): string {
   return longFormatter.format(value);
 }
 
-/** `Day 237 of 1000` — the project-relative position of a date. */
-export function projectDayLabel(date: DateString, project: ProjectDto): string {
-  if (!isValidDateString(date)) return date;
-  return `Day ${String(projectDay(date, project))} of ${String(project.durationDays)}`;
+/** How far apart two dates are, in words: `33 days apart`. The order of the two does not matter. */
+export function daysApartLabel(a: DateString, b: DateString): string {
+  const days = Math.abs(toEpochDay(a) - toEpochDay(b));
+  if (days === 0) return 'The same day';
+  return days === 1 ? '1 day apart' : `${String(days)} days apart`;
 }
 
-/** `Day 237` — the same number where the duration is already on screen. */
-export function projectDayShort(date: DateString, project: ProjectDto): string {
-  if (!isValidDateString(date)) return date;
-  return `Day ${String(projectDay(date, project))}`;
+let yearFormatter: Intl.DateTimeFormat | null = null;
+let monthFormatter: Intl.DateTimeFormat | null = null;
+let dayFormatter: Intl.DateTimeFormat | null = null;
+
+/**
+ * A chart tick, as short as the spacing of its axis allows: `2026` between years, `Sep 2026`
+ * between months, `Sep 12` between days.
+ */
+export function formatDateTick(epochDay: number, unit: 'year' | 'month' | 'day'): string {
+  const date = fromEpochDay(epochDay);
+  const value = toUtcDate(date);
+  if (value === null) return date;
+  if (unit === 'year') {
+    yearFormatter ??= formatterFor({ year: 'numeric' });
+    return yearFormatter.format(value);
+  }
+  if (unit === 'month') {
+    monthFormatter ??= formatterFor({ year: 'numeric', month: 'short' });
+    return monthFormatter.format(value);
+  }
+  dayFormatter ??= formatterFor({ month: 'short', day: 'numeric' });
+  return dayFormatter.format(value);
 }

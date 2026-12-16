@@ -10,7 +10,6 @@ import { V1_COLUMN_NAMES, photoPathForDate } from '@ravifi/shared';
 import {
   createTestApp,
   seedAccount,
-  seedProject,
   seedSnapshot,
   signedInHeaders,
   type TestApp,
@@ -67,11 +66,10 @@ function columnOf(record: Record<string, string>, index: number): string {
 }
 
 const RECORD_TYPE = 1;
-const PROJECT_NAME = 2;
-const SNAPSHOT_DATE = 5;
-const PULL_UPS = 7;
-const NOTES = 12;
-const PHOTO_FILE = 13;
+const SNAPSHOT_DATE = 2;
+const PULL_UPS = 4;
+const NOTES = 9;
+const PHOTO_FILE = 10;
 
 describe('GET /api/export', () => {
   let t: TestApp;
@@ -84,9 +82,8 @@ describe('GET /api/export', () => {
     await t.cleanup();
   });
 
-  it('streams a ZIP holding the header, the project row and every snapshot row ascending', async () => {
+  it('streams a ZIP holding the header and every snapshot row ascending', async () => {
     const account = await seedAccount(t, { username: 'ravi' });
-    await seedProject(t, account.id, { name: 'Ravifi 100', startDate: '2025-01-01', durationDays: 100 });
     await seedSnapshot(t, account.id, { date: '2025-02-01', pullUps: 5 });
     await seedSnapshot(t, account.id, { date: '2025-01-10', pullUps: 0, notesMarkdown: 'first, "real" day\nsecond line' });
 
@@ -103,11 +100,10 @@ describe('GET /api/export', () => {
 
     const csv = readCsv(entries.get('snapshots.csv') ?? Buffer.alloc(0));
     expect(csv.header).toEqual([...V1_COLUMN_NAMES]);
-    expect(csv.records).toHaveLength(3);
+    expect(csv.records).toHaveLength(2);
 
-    const [projectRow, first, second] = csv.records;
-    expect(columnOf(projectRow ?? {}, RECORD_TYPE)).toBe('project');
-    expect(columnOf(projectRow ?? {}, PROJECT_NAME)).toBe('Ravifi 100');
+    const [first, second] = csv.records;
+    expect(columnOf(first ?? {}, RECORD_TYPE)).toBe('snapshot');
     // Ascending by date, whatever order the rows were written in.
     expect(columnOf(first ?? {}, SNAPSHOT_DATE)).toBe('2025-01-10');
     expect(columnOf(second ?? {}, SNAPSHOT_DATE)).toBe('2025-02-01');
@@ -118,7 +114,6 @@ describe('GET /api/export', () => {
 
   it('adds each photo under photos/<date>.jpg with the stored bytes unchanged', async () => {
     const account = await seedAccount(t);
-    await seedProject(t, account.id, { startDate: '2025-01-01', durationDays: 100 });
     const snapshot = await seedSnapshot(t, account.id, { date: '2025-01-05', photo: true });
     const photoId = snapshot.photo?.id ?? '';
 
@@ -131,12 +126,11 @@ describe('GET /api/export', () => {
     expect(archived?.equals(await readFile(photoPath(t.deps.config, photoId)))).toBe(true);
 
     const csv = readCsv(entries.get('snapshots.csv') ?? Buffer.alloc(0));
-    expect(columnOf(csv.records[1] ?? {}, PHOTO_FILE)).toBe('photos/2025-01-05.jpg');
+    expect(columnOf(csv.records[0] ?? {}, PHOTO_FILE)).toBe('photos/2025-01-05.jpg');
   });
 
-  it('exports an empty project as a valid CSV holding only the project row', async () => {
+  it('exports an empty journal as a valid CSV holding only the header', async () => {
     const account = await seedAccount(t);
-    await seedProject(t, account.id, { name: 'Fresh start' });
 
     const response = await t.app.inject({ method: 'GET', url: '/api/export', headers: signedInHeaders(account) });
 
@@ -145,13 +139,11 @@ describe('GET /api/export', () => {
     expect([...entries.keys()]).toEqual(['snapshots.csv']);
     const csv = readCsv(entries.get('snapshots.csv') ?? Buffer.alloc(0));
     expect(csv.header).toEqual([...V1_COLUMN_NAMES]);
-    expect(csv.records).toHaveLength(1);
-    expect(columnOf(csv.records[0] ?? {}, RECORD_TYPE)).toBe('project');
+    expect(csv.records).toEqual([]);
   });
 
   it('never lets an account field into the archive', async () => {
     const account = await seedAccount(t, { username: 'privacy', email: 'privacy@example.test' });
-    await seedProject(t, account.id);
     await seedSnapshot(t, account.id, { date: '2025-01-02' });
 
     const response = await t.app.inject({ method: 'GET', url: '/api/export', headers: signedInHeaders(account) });
@@ -162,18 +154,9 @@ describe('GET /api/export', () => {
     expect(text).not.toContain(account.account.passwordHash);
   });
 
-  it('answers 404 no_active_project when the account has no project', async () => {
-    const account = await seedAccount(t);
-    const response = await t.app.inject({ method: 'GET', url: '/api/export', headers: signedInHeaders(account) });
-    expect(response.statusCode).toBe(404);
-    expect(response.json().error.code).toBe('no_active_project');
-  });
-
   it('limits exports to ten an hour per account, not per address', async () => {
     const owner = await seedAccount(t);
-    await seedProject(t, owner.id);
     const other = await seedAccount(t);
-    await seedProject(t, other.id);
 
     let last = 0;
     for (let attempt = 0; attempt < 11; attempt += 1) {
@@ -197,7 +180,6 @@ describe('GET /api/export', () => {
     expect(anonymous.statusCode).toBe(401);
 
     const unverified = await seedAccount(t, { verified: false });
-    await seedProject(t, unverified.id);
     const response = await t.app.inject({
       method: 'GET',
       url: '/api/export',

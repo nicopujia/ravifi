@@ -1,10 +1,10 @@
 /**
  * `/settings` — the index (`architecture/06-client-architecture.md` § Route table).
  *
- * Five destinations and one action. Nothing is edited here: the index says what each section
+ * Three destinations and one action. Nothing is edited here: the index says what each section
  * decides and what it is currently set to, so a person can see the state of their account without
- * opening five pages. Profile visibility is the one state worth stating on the index, because it
- * is the only setting that changes who can see the project at all.
+ * opening each page. Profile visibility is the one state worth stating on the index, because it
+ * is the only setting that changes who can see the journal at all.
  */
 
 import { useState } from 'react';
@@ -26,24 +26,14 @@ interface Destination {
 
 const DESTINATIONS: Destination[] = [
   {
-    to: '/settings/project',
-    title: 'Project',
-    description: 'Name, start date and duration. Changing the range renumbers every project day.',
-  },
-  {
     to: '/settings/profile',
     title: 'Profile visibility',
-    description: 'Keep the project private, or publish it at a link you choose to share.',
-  },
-  {
-    to: '/settings/reminders',
-    title: 'Reminders',
-    description: 'Measurement-day notifications, enabled separately on each installation.',
+    description: 'Keep the journal private, or publish it at a link you choose to share.',
   },
   {
     to: '/settings/portability',
     title: 'Export and import',
-    description: 'Download a ZIP backup of the project, or import a Ravifi CSV or ZIP.',
+    description: 'Download a ZIP backup of the journal, or import a Ravifi CSV or ZIP.',
   },
   {
     to: '/settings/account',
@@ -68,7 +58,7 @@ export default function SettingsIndexRoute(): ReactElement {
     setSignOutError(null);
     try {
       await api.post('/api/auth/sign-out');
-      // The cache holds this account's project, snapshots and session; none of it survives.
+      // The cache holds this account's snapshots and session; none of it survives.
       resetQueries();
       await navigate('/', { replace: true });
     } catch (error) {
@@ -111,8 +101,8 @@ export default function SettingsIndexRoute(): ReactElement {
         title="This session"
         description={
           <p>
-            Signing out ends this session on this device. Your project, snapshots and photos stay on
-            the server and are there when you sign back in.
+            Signing out ends this session on this device. Your snapshots and photos stay on the
+            server and are there when you sign back in.
           </p>
         }
       >

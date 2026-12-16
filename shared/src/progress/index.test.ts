@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SnapshotDto } from '../api/index.js';
-import type { ProjectCalendar } from '../calendar/index.js';
+import { toEpochDay } from '../calendar/index.js';
 import {
   buildChartSeries,
   computeDeltas,
@@ -11,8 +11,6 @@ import {
   type ChartDefinition,
   type ChartSeries,
 } from './index.js';
-
-const project: ProjectCalendar = { startDate: '2026-01-01', durationDays: 200 };
 
 function snapshot(date: string, overrides: Partial<SnapshotDto> = {}): SnapshotDto {
   return {
@@ -347,7 +345,7 @@ describe('buildChartSeries', () => {
   ];
 
   it('returns exactly five definitions in the fixed order', () => {
-    expect(buildChartSeries(snapshots, project).map((definition) => definition.id)).toEqual([
+    expect(buildChartSeries(snapshots).map((definition) => definition.id)).toEqual([
       'weight',
       'pull-ups',
       'push-ups',
@@ -357,7 +355,7 @@ describe('buildChartSeries', () => {
   });
 
   it('returns all five definitions even with no snapshots at all', () => {
-    const definitions = buildChartSeries([], project);
+    const definitions = buildChartSeries([]);
 
     expect(definitions).toHaveLength(5);
     for (const definition of definitions) {
@@ -368,14 +366,14 @@ describe('buildChartSeries', () => {
   });
 
   it('gives an unmeasured metric an empty points array rather than a missing definition', () => {
-    const pushUps = chart(buildChartSeries(snapshots, project), 'push-ups');
+    const pushUps = chart(buildChartSeries(snapshots), 'push-ups');
 
     expect(pushUps.series).toHaveLength(1);
     expect(series(pushUps, 'push-ups').points).toEqual([]);
   });
 
   it('labels units and axes per the functional spec', () => {
-    const definitions = buildChartSeries(snapshots, project);
+    const definitions = buildChartSeries(snapshots);
 
     expect(chart(definitions, 'weight').yLabel).toBe('Kilograms');
     expect(chart(definitions, 'weight').unit).toBe('kg');
@@ -387,26 +385,29 @@ describe('buildChartSeries', () => {
   });
 
   it('inverts the vertical scale for the run chart only', () => {
-    for (const definition of buildChartSeries(snapshots, project)) {
+    for (const definition of buildChartSeries(snapshots)) {
       expect(definition.invertY).toBe(definition.id === 'run-1km');
     }
   });
 
-  it('spans day 1 through the project duration on every chart', () => {
-    for (const definition of buildChartSeries(snapshots, { ...project, durationDays: 365 })) {
-      expect(definition.xDomain).toEqual([1, 365]);
-    }
+  it('spans the first through the last observation of each metric, not of the journal', () => {
+    const definitions = buildChartSeries(snapshots);
+    const days = (from: string, to: string) => [toEpochDay(from), toEpochDay(to)];
+
+    expect(chart(definitions, 'weight').xDomain).toEqual(days('2026-01-01', '2026-03-22'));
+    // Both lines of one chart share its axis.
+    expect(chart(definitions, 'pistol-squats').xDomain).toEqual(days('2026-02-10', '2026-03-22'));
   });
 
-  it('reflects a changed duration in the x domain without touching the points', () => {
-    const short = buildChartSeries(snapshots, { startDate: '2026-01-01', durationDays: 100 });
+  it('gives a metric measured once a one-day span and an unmeasured one an empty span', () => {
+    const definitions = buildChartSeries([snapshot('2026-02-10', { pushUps: 31 })]);
+    const day = toEpochDay('2026-02-10');
 
-    expect(chart(short, 'weight').xDomain).toEqual([1, 100]);
-    const points = series(chart(short, 'weight'), 'weight').points;
-    expect(points.map((point) => point.projectDay)).toEqual([1, 41, 81]);
+    expect(chart(definitions, 'push-ups').xDomain).toEqual([day, day]);
+    expect(chart(definitions, 'weight').xDomain).toEqual([0, 0]);
   });
 
-  it('plots points by project day, ascending, even for newest-first input', () => {
+  it('plots points by calendar day, ascending, even for newest-first input', () => {
     const newestFirst = sortNewestFirst(snapshots);
     expect(newestFirst.map((item) => item.date)).toEqual([
       '2026-03-22',
@@ -414,9 +415,9 @@ describe('buildChartSeries', () => {
       '2026-01-01',
     ]);
 
-    const points = series(chart(buildChartSeries(newestFirst, project), 'weight'), 'weight').points;
+    const points = series(chart(buildChartSeries(newestFirst), 'weight'), 'weight').points;
 
-    expect(points.map((point) => point.projectDay)).toEqual([1, 41, 81]);
+    expect(points.map((point) => point.epochDay)).toEqual([20454, 20494, 20534]);
     expect(points.map((point) => point.date)).toEqual(['2026-01-01', '2026-02-10', '2026-03-22']);
   });
 
@@ -424,19 +425,19 @@ describe('buildChartSeries', () => {
     const input = sortNewestFirst(snapshots);
     const order = input.map((item) => item.date);
 
-    buildChartSeries(input, project);
+    buildChartSeries(input);
 
     expect(input.map((item) => item.date)).toEqual(order);
   });
 
   it('produces weight points with display labels and plain axis values', () => {
-    const weight = chart(buildChartSeries(snapshots, project), 'weight');
+    const weight = chart(buildChartSeries(snapshots), 'weight');
     const points = series(weight, 'weight').points;
 
     expect(points).toEqual([
-      { projectDay: 1, date: '2026-01-01', value: 82.4, valueLabel: '82.4 kg' },
-      { projectDay: 41, date: '2026-02-10', value: 81, valueLabel: '81 kg' },
-      { projectDay: 81, date: '2026-03-22', value: 80.15, valueLabel: '80.15 kg' },
+      { epochDay: toEpochDay('2026-01-01'), date: '2026-01-01', value: 82.4, valueLabel: '82.4 kg' },
+      { epochDay: toEpochDay('2026-02-10'), date: '2026-02-10', value: 81, valueLabel: '81 kg' },
+      { epochDay: toEpochDay('2026-03-22'), date: '2026-03-22', value: 80.15, valueLabel: '80.15 kg' },
     ]);
     expect(weight.valueFormat(82.4)).toBe('82.4');
     expect(weight.valueFormat(80)).toBe('80');
@@ -444,13 +445,13 @@ describe('buildChartSeries', () => {
   });
 
   it('plots a tested zero as a real point', () => {
-    const pullUps = chart(buildChartSeries(snapshots, project), 'pull-ups');
+    const pullUps = chart(buildChartSeries(snapshots), 'pull-ups');
     const points = series(pullUps, 'pull-ups').points;
 
     expect(points).toEqual([
-      { projectDay: 1, date: '2026-01-01', value: 0, valueLabel: '0 reps' },
-      { projectDay: 41, date: '2026-02-10', value: 4, valueLabel: '4 reps' },
-      { projectDay: 81, date: '2026-03-22', value: 8, valueLabel: '8 reps' },
+      { epochDay: toEpochDay('2026-01-01'), date: '2026-01-01', value: 0, valueLabel: '0 reps' },
+      { epochDay: toEpochDay('2026-02-10'), date: '2026-02-10', value: 4, valueLabel: '4 reps' },
+      { epochDay: toEpochDay('2026-03-22'), date: '2026-03-22', value: 8, valueLabel: '8 reps' },
     ]);
     expect(pullUps.valueFormat(7)).toBe('7');
   });
@@ -458,7 +459,6 @@ describe('buildChartSeries', () => {
   it('never invents a point for a blank value', () => {
     const definitions = buildChartSeries(
       [snapshot('2026-01-01', { pullUps: null, weightKg: null })],
-      project,
     );
 
     expect(series(chart(definitions, 'pull-ups'), 'pull-ups').points).toEqual([]);
@@ -466,16 +466,16 @@ describe('buildChartSeries', () => {
   });
 
   it('keeps a single-point series as one visible point', () => {
-    const definitions = buildChartSeries([snapshot('2026-02-10', { pushUps: 31 })], project);
+    const definitions = buildChartSeries([snapshot('2026-02-10', { pushUps: 31 })]);
     const points = series(chart(definitions, 'push-ups'), 'push-ups').points;
 
     expect(points).toEqual([
-      { projectDay: 41, date: '2026-02-10', value: 31, valueLabel: '31 reps' },
+      { epochDay: toEpochDay('2026-02-10'), date: '2026-02-10', value: 31, valueLabel: '31 reps' },
     ]);
   });
 
   it('splits pistol squats into two series distinguishable without colour', () => {
-    const pistols = chart(buildChartSeries(snapshots, project), 'pistol-squats');
+    const pistols = chart(buildChartSeries(snapshots), 'pistol-squats');
 
     expect(pistols.series.map((line) => line.id)).toEqual(['pistol-left', 'pistol-right']);
 
@@ -488,31 +488,33 @@ describe('buildChartSeries', () => {
     expect(right.marker).toBe('square');
     expect(left.dash).toBe('solid');
     expect(right.dash).toBe('dashed');
-    expect(left.points.map((point) => point.projectDay)).toEqual([41]);
-    expect(right.points.map((point) => point.projectDay)).toEqual([81]);
+    expect(left.points.map((point) => point.date)).toEqual(['2026-02-10']);
+    expect(right.points.map((point) => point.date)).toEqual(['2026-03-22']);
   });
 
   it('formats run values as durations', () => {
-    const run = chart(buildChartSeries(snapshots, project), 'run-1km');
+    const run = chart(buildChartSeries(snapshots), 'run-1km');
     const points = series(run, 'run-1km').points;
 
     expect(points).toEqual([
-      { projectDay: 1, date: '2026-01-01', value: 330, valueLabel: '5:30' },
-      { projectDay: 81, date: '2026-03-22', value: 270, valueLabel: '4:30' },
+      { epochDay: toEpochDay('2026-01-01'), date: '2026-01-01', value: 330, valueLabel: '5:30' },
+      { epochDay: toEpochDay('2026-03-22'), date: '2026-03-22', value: 270, valueLabel: '4:30' },
     ]);
     expect(run.valueFormat(270)).toBe('4:30');
     expect(run.valueFormat(725)).toBe('12:05');
   });
 
-  it('keeps snapshots dated outside the project range with their real project day', () => {
-    const outside = [
-      snapshot('2025-12-30', { pullUps: 1 }),
-      snapshot('2026-01-01', { pullUps: 2 }),
-      snapshot('2027-01-01', { pullUps: 3 }),
+  it('plots years of history and keeps the real distance between observations', () => {
+    const years = [
+      snapshot('2023-03-01', { pullUps: 1 }),
+      snapshot('2024-03-01', { pullUps: 2 }),
+      snapshot('2026-09-26', { pullUps: 3 }),
     ];
 
-    const points = series(chart(buildChartSeries(outside, project), 'pull-ups'), 'pull-ups').points;
+    const points = series(chart(buildChartSeries(years), 'pull-ups'), 'pull-ups').points;
+    const first = points[0]?.epochDay ?? 0;
 
-    expect(points.map((point) => point.projectDay)).toEqual([-1, 1, 366]);
+    // 366, not 365: the first year holds 29 February 2024.
+    expect(points.map((point) => point.epochDay - first)).toEqual([0, 366, 1305]);
   });
 });

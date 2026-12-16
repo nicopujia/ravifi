@@ -1,7 +1,7 @@
 /**
  * `FixedClock` — the only clock a server test may use
  * (`architecture/13-testing-strategy.md` § Layer 2). Time never moves on its own, so token expiry,
- * session rolling and reminder scheduling are asserted rather than raced.
+ * session rolling is asserted rather than raced.
  */
 
 import { DateTime } from 'luxon';

@@ -1,7 +1,7 @@
 /**
  * `/snapshots/:date/edit` — editing an existing snapshot (`functional/03-snapshots.md`).
  *
- * URLs address a snapshot by its date, which is unique within a project; the id the API needs is
+ * URLs address a snapshot by its date, which is unique within an account; the id the API needs is
  * resolved from the cached list here (`architecture/06-client-architecture.md` § Route table).
  *
  * `?focus=photo` and `?focus=date` are how the detail view's "replace the photo" and "change the
@@ -13,7 +13,7 @@ import type { ReactElement } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState, LinkButton } from '../../ui';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
-import { formatCalendarDateLong, projectDayShort } from '../../lib/format';
+import { formatCalendarDateLong } from '../../lib/format';
 import { useViewer } from '../../lib/viewer';
 import { OwnerProgressBoundary } from '../timeline/OwnerProgressBoundary';
 import { SnapshotForm } from './SnapshotForm';
@@ -38,8 +38,8 @@ export function MissingSnapshot({ date }: { date: string }): ReactElement {
         }
       >
         <p>
-          Nothing is recorded for <code>{date}</code>. It may have been deleted, or the date may
-          belong to another project.
+          Nothing is recorded for <code>{date}</code>. It may have been deleted or moved to
+          another date.
         </p>
       </EmptyState>
     </div>
@@ -47,7 +47,7 @@ export function MissingSnapshot({ date }: { date: string }): ReactElement {
 }
 
 function EditSnapshot({ date }: { date: string }): ReactElement {
-  const { project, snapshots } = useViewer();
+  const { snapshots } = useViewer();
   const [searchParams] = useSearchParams();
   const snapshot = snapshotForDate(snapshots, date);
 
@@ -56,15 +56,12 @@ function EditSnapshot({ date }: { date: string }): ReactElement {
   return (
     <>
       <SnapshotHeader title="Edit snapshot">
-        <p>
-          {projectDayShort(snapshot.date, project)} · {formatCalendarDateLong(snapshot.date)}
-        </p>
+        <p>{formatCalendarDateLong(snapshot.date)}</p>
       </SnapshotHeader>
       {/* Keyed by id: opening the snapshot that occupies another date replaces the form rather
           than pouring a second snapshot's values into the first one's state. */}
       <SnapshotForm
         key={snapshot.id}
-        project={project}
         snapshots={snapshots}
         existing={snapshot}
         focus={parseFocus(searchParams.get('focus'))}

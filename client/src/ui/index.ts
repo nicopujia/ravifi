@@ -45,9 +45,6 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 export { Banner } from './Banner';
 export type { BannerKind, BannerProps } from './Banner';
 
-export { DayRule } from './DayRule';
-export type { DayRuleProps } from './DayRule';
-
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
 

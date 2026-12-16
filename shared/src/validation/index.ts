@@ -16,8 +16,8 @@
 
 import { z } from 'zod';
 
-import type { ConflictPolicy, ProjectInput, SnapshotInput } from '../api/index.js';
-import { isRepresentableProjectRange, isValidDateString } from '../calendar/index.js';
+import type { ConflictPolicy, SnapshotInput } from '../api/index.js';
+import { isValidDateString } from '../calendar/index.js';
 import {
   isCanonicalWeight,
   reps,
@@ -41,11 +41,6 @@ const RUN_SECONDS_MAX = 59999;
 /** Markdown source kept for re-editing (`functional/03` § Notes and safe Markdown). */
 const NOTES_MAX_LENGTH = 20000;
 
-const PROJECT_NAME_MAX_LENGTH = 80;
-
-/** 100 years: a duration this long is a typo, not a project. */
-const DURATION_MAX_DAYS = 36500;
-
 const USERNAME_MIN_LENGTH = 2;
 const USERNAME_MAX_LENGTH = 30;
 
@@ -54,9 +49,6 @@ const PASSWORD_MAX_LENGTH = 200;
 
 /** RFC 5321 maximum reverse-path length. */
 const EMAIL_MAX_LENGTH = 254;
-
-const ENDPOINT_MAX_LENGTH = 2048;
-const TIME_ZONE_MAX_LENGTH = 64;
 
 /* ------------------------------------------------------------------ *
  * Issue helpers
@@ -153,9 +145,6 @@ const notesField = z
  * create/save requirement is enforced by the create/update service and the
  * client form, because import may create photo-less snapshots
  * (`functional/03` § Snapshot fields and blank semantics).
- *
- * Project-range containment is not checked here either: the schema has no
- * project. Callers combine it with `isWithinProject` from `../calendar`.
  */
 export const snapshotInputSchema: z.ZodType<SnapshotInput> = z.object({
   date: dateField,
@@ -256,44 +245,6 @@ export function parseSnapshotFormValues(raw: SnapshotFormValues): SnapshotFormPa
   if (!result.success) return { ok: false, fields: issuesFromZodError(result.error) };
   return { ok: true, value: result.data };
 }
-
-/* ------------------------------------------------------------------ *
- * Project input (`functional/02` § Project setup)
- * ------------------------------------------------------------------ */
-
-export const projectInputSchema: z.ZodType<ProjectInput> = z
-  .object({
-    name: z
-      .string({
-        required_error: 'project_name_required',
-        invalid_type_error: 'project_name_required',
-      })
-      .trim()
-      .min(1, { message: 'project_name_required' })
-      .max(PROJECT_NAME_MAX_LENGTH, { message: 'project_name_too_long' }),
-    startDate: dateField,
-    durationDays: z
-      .number({ required_error: 'duration_invalid', invalid_type_error: 'duration_invalid' })
-      .int({ message: 'duration_invalid' })
-      .min(1, { message: 'duration_invalid' })
-      .max(DURATION_MAX_DAYS, { message: 'duration_invalid' }),
-  })
-  // Both fields can be individually valid and still describe a last day off the end of the
-  // calendar — a start date late in year 9999 plus any duration. `projectRange` throws for such a
-  // project, so it has to be a rejection here rather than a 500 later.
-  .superRefine((value, ctx) => {
-    // Zod still runs a refinement over a "dirty" object, so a field that already reported its own
-    // problem must not also collect this one.
-    if (!isValidDateString(value.startDate)) return;
-    if (!Number.isInteger(value.durationDays)) return;
-    if (value.durationDays < 1 || value.durationDays > DURATION_MAX_DAYS) return;
-    if (isRepresentableProjectRange(value)) return;
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ['durationDays'],
-      message: 'duration_invalid',
-    });
-  });
 
 /* ------------------------------------------------------------------ *
  * Identity (`functional/02` § Registration and verification)
@@ -468,42 +419,6 @@ export const accountDeletionSchema = z.object({
     })
     .trim()
     .min(1, { message: 'username_confirmation_required' }),
-});
-
-/* ------------------------------------------------------------------ *
- * Push subscriptions (`functional/05-reminders.md`)
- * ------------------------------------------------------------------ */
-
-/** Conservative IANA zone shape: `UTC`, `Europe/Madrid`, `America/Argentina/Salta`. */
-const TIME_ZONE_PATTERN = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)*$/;
-
-const timeZoneSchema = z
-  .string({ required_error: 'time_zone_invalid', invalid_type_error: 'time_zone_invalid' })
-  .trim()
-  .min(1, { message: 'time_zone_invalid' })
-  .max(TIME_ZONE_MAX_LENGTH, { message: 'time_zone_invalid' })
-  .regex(TIME_ZONE_PATTERN, { message: 'time_zone_invalid' });
-
-const pushKeySchema = z
-  .string({ required_error: 'push_key_invalid', invalid_type_error: 'push_key_invalid' })
-  .trim()
-  .min(1, { message: 'push_key_invalid' })
-  .max(255, { message: 'push_key_invalid' });
-
-/** The endpoint URL is the installation identity, so `PUT` can upsert on it. */
-export const pushSubscriptionInputSchema = z.object({
-  endpoint: z
-    .string({ required_error: 'endpoint_invalid', invalid_type_error: 'endpoint_invalid' })
-    .trim()
-    .max(ENDPOINT_MAX_LENGTH, { message: 'endpoint_too_long' })
-    .url({ message: 'endpoint_invalid' }),
-  keys: z.object({ p256dh: pushKeySchema, auth: pushKeySchema }),
-  timeZone: timeZoneSchema,
-});
-
-export const pushSubscriptionPatchSchema = z.object({
-  enabled: z.boolean({ invalid_type_error: 'enabled_invalid' }).optional(),
-  timeZone: timeZoneSchema.optional(),
 });
 
 /* ------------------------------------------------------------------ *

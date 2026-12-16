@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { CLIENT_HEADER, CLIENT_HEADER_VALUE, SESSION_COOKIE } from '@ravifi/shared';
-import { createTestApp, seedAccount, seedProject, seedSnapshot, signedInHeaders, type TestApp } from './helpers/index.js';
+import { createTestApp, seedAccount, seedSnapshot, signedInHeaders, type TestApp } from './helpers/index.js';
 
 const cleanups: (() => Promise<void>)[] = [];
 
@@ -168,25 +168,19 @@ describe('PATCH /api/account/profile-visibility', () => {
 });
 
 describe('GET /api/session projection', () => {
-  it('reports hasProject and never exposes the password hash', async () => {
+  it('never exposes the password hash', async () => {
     const t = await makeApp();
     const seeded = await seedAccount(t);
 
-    const before = await t.app.inject({ method: 'GET', url: '/api/session', headers: { cookie: seeded.cookie } });
-    expect(before.json<{ account: { hasProject: boolean } }>().account.hasProject).toBe(false);
-    expect(before.body).not.toContain('$argon2');
-
-    await seedProject(t, seeded.id);
-
-    const after = await t.app.inject({ method: 'GET', url: '/api/session', headers: { cookie: seeded.cookie } });
-    expect(after.json<{ account: { hasProject: boolean } }>().account.hasProject).toBe(true);
+    const response = await t.app.inject({ method: 'GET', url: '/api/session', headers: { cookie: seeded.cookie } });
+    expect(response.json<{ account: { id: string } }>().account.id).toBe(seeded.id);
+    expect(response.body).not.toContain('$argon2');
   });
 });
 
 describe('POST /api/account/delete', () => {
   async function seedFullAccount(t: TestApp) {
     const seeded = await seedAccount(t, { username: 'nadia', password: 'the current password' });
-    await seedProject(t, seeded.id);
     const snapshot = await seedSnapshot(t, seeded.id, { date: '2025-01-05', photo: true });
     const photoId = snapshot.photo?.id;
     if (!photoId) throw new Error('the seeded snapshot has no photo');
@@ -210,7 +204,6 @@ describe('POST /api/account/delete', () => {
     expect(cleared?.value).toBe('');
 
     expect(countOf(t, 'SELECT COUNT(*) AS total FROM accounts WHERE id = ?', seeded.id)).toBe(0);
-    expect(countOf(t, 'SELECT COUNT(*) AS total FROM projects WHERE account_id = ?', seeded.id)).toBe(0);
     expect(countOf(t, 'SELECT COUNT(*) AS total FROM photos WHERE account_id = ?', seeded.id)).toBe(0);
     expect(countOf(t, 'SELECT COUNT(*) AS total FROM sessions WHERE account_id = ?', seeded.id)).toBe(0);
     expect(countOf(t, 'SELECT COUNT(*) AS total FROM snapshots')).toBe(0);

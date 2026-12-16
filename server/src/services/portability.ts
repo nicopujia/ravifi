@@ -18,17 +18,14 @@ import {
   type ImportPreview,
   type ImportPreviewResponse,
   type ImportResult,
-  type ProjectDto,
 } from '@ravifi/shared';
 import { DomainError } from '../lib/errors.js';
-import { recomputeSchedule } from './reminder-hook.js';
 import { tmpUploadDir, tmpUploadPath } from '../lib/paths.js';
 import {
   buildExportArchive,
   buildPreview,
   classifyConflicts,
   exportFilename,
-  survivorRangeCheck,
   validateUpload,
   type ResolvedImportRow,
   type ValidatedImport,
@@ -55,15 +52,6 @@ export interface PortabilityService {
   exportArchive(accountId: string): Promise<ExportArchive>;
   preview(accountId: string, upload: ImportUpload): Promise<ImportPreviewResponse>;
   confirm(accountId: string, input: ImportConfirmRequest): Promise<ImportResult>;
-}
-
-export interface PortabilityServiceOptions {
-  /**
-   * Overrides the reminder recomputation hook of `architecture/09-reminders-and-push.md`
-   * § Materialized schedule, which imported project metadata moves exactly as a manual project
-   * edit does. Present for tests; production always uses `services/reminder-hook.ts`.
-   */
-  recomputeSchedule?: (accountId: string) => void;
 }
 
 /** Raised by the size guard below; translated to `payload_too_large` at the boundary. */
@@ -118,28 +106,11 @@ function toWriteInput(row: ResolvedImportRow, photoId: string | null): SnapshotW
   };
 }
 
-export function createPortabilityService(
-  deps: Deps,
-  options: PortabilityServiceOptions = {},
-): PortabilityService {
+export function createPortabilityService(deps: Deps): PortabilityService {
   const { repos, config, clock, ids, media } = deps;
-  const recompute =
-    options.recomputeSchedule ?? ((accountId: string) => recomputeSchedule(deps, accountId));
 
   function processImage(bytes: Buffer): Promise<ProcessedImage> {
     return media.process(bytes);
-  }
-
-  /** Project + snapshots read as one consistent snapshot of the database. */
-  function readProjectAndSnapshots(accountId: string): {
-    project: ProjectDto | undefined;
-    dates: DateString[];
-  } {
-    const read = deps.db.transaction(() => {
-      const project = repos.projects.findByAccountId(accountId);
-      return { project, dates: project ? repos.snapshots.listDates(project.id) : [] };
-    });
-    return read.deferred();
   }
 
   async function stageUpload(uploadPath: string, upload: ImportUpload): Promise<void> {
@@ -166,7 +137,6 @@ export function createPortabilityService(
     accountId: string,
     validated: ValidatedImport,
     policy: ConflictPolicy,
-    existingProject: ProjectDto | undefined,
     existingDates: readonly DateString[],
   ): Promise<ImportResult> {
     const { newRows, conflictRows } = classifyConflicts(validated.rows, existingDates);
@@ -192,19 +162,9 @@ export function createPortabilityService(
         photoIds.set(row.rowNumber, photoId);
       }
 
-      // Step 2: one `BEGIN IMMEDIATE` transaction for the project, the photo rows, the inserts
-      // and the replacements.
-      const applied = deps.withTransaction(() => {
-        const input = {
-          name: validated.project.projectName,
-          startDate: validated.project.startDate,
-          durationDays: validated.project.durationDays,
-        };
-        const project = existingProject
-          ? repos.projects.update(accountId, input)
-          : repos.projects.create(accountId, input);
-        if (!project) throw new DomainError('no_active_project');
-
+      // Step 2: one `BEGIN IMMEDIATE` transaction for the photo rows, the inserts and the
+      // replacements.
+      const orphanedPhotoIds = deps.withTransaction(() => {
         for (const [photoId, image] of images) {
           repos.photos.create(accountId, {
             id: photoId,
@@ -216,7 +176,7 @@ export function createPortabilityService(
         }
 
         for (const row of newRows) {
-          repos.snapshots.create(project.id, toWriteInput(row, photoIds.get(row.rowNumber) ?? null));
+          repos.snapshots.create(accountId, toWriteInput(row, photoIds.get(row.rowNumber) ?? null));
         }
 
         const orphaned: string[] = [];
@@ -226,7 +186,7 @@ export function createPortabilityService(
             // overwriting values, a blank `photo_file` removing the old photo — then follow from
             // the mechanism instead of from careful field handling.
             const { replacedPhotoId } = repos.snapshots.replaceForDate(
-              project.id,
+              accountId,
               toWriteInput(row, photoIds.get(row.rowNumber) ?? null),
             );
             if (replacedPhotoId && !repos.photos.isReferencedByAccount(accountId, replacedPhotoId)) {
@@ -236,26 +196,22 @@ export function createPortabilityService(
           }
         }
 
-        return { project, orphaned };
+        return orphaned;
       });
       committed = true;
 
       // Step 4 (after commit): the replaced photos' files. A missing file is not an error.
-      for (const photoId of applied.orphaned) await media.unlink(photoId);
-
-      // Step 5: imported project metadata moves milestone dates like any project edit does.
-      recompute(accountId);
+      for (const photoId of orphanedPhotoIds) await media.unlink(photoId);
 
       return {
         imported: newRows.length,
         replaced: policy === 'replace' ? conflictRows.length : 0,
         conflictSkipped: policy === 'skip' ? conflictRows.length : 0,
         invalidSkipped: validated.invalidRows.length,
-        project: applied.project,
       };
     } catch (error) {
       // Only when nothing committed: the files written in step 1 then have no rows and must go
-      // back. After the commit they are referenced, and a failure in step 4 or step 5 must not
+      // back. After the commit they are referenced, and a failure in step 4 must not
       // leave rows pointing at missing bytes (`architecture/08` § Atomic application).
       if (!committed) {
         for (const photoId of written) await media.unlink(photoId);
@@ -269,13 +225,7 @@ export function createPortabilityService(
       const account = repos.accounts.findById(accountId);
       if (!account) throw new DomainError('unauthenticated');
 
-      const read = deps.db.transaction(() => {
-        const project = repos.projects.findByAccountId(accountId);
-        if (!project) return null;
-        return { project, snapshots: repos.snapshots.listByProjectAscending(project.id) };
-      });
-      const source = read.deferred();
-      if (!source) throw new DomainError('no_active_project');
+      const source = { snapshots: repos.snapshots.listByAccountAscending(accountId) };
 
       return {
         filename: exportFilename(account.username, clock.today('UTC')),
@@ -304,8 +254,10 @@ export function createPortabilityService(
         throw fileInvalid(outcome.failure.reason, outcome.failure.details);
       }
 
-      const { project, dates } = readProjectAndSnapshots(accountId);
-      const preview: ImportPreview = buildPreview(outcome.validated, project ?? null, dates);
+      const preview: ImportPreview = buildPreview(
+        outcome.validated,
+        repos.snapshots.listDates(accountId),
+      );
       const expiresAt = new Date(clock.now().getTime() + STAGING_TTL_MS).toISOString();
 
       const staging = repos.importStagings.create(accountId, {
@@ -323,7 +275,7 @@ export function createPortabilityService(
       const staging = repos.importStagings.findActive(accountId, input.stagingId, clock.nowIso());
       if (!staging) throw new DomainError('import_staging_expired');
 
-      // Re-run every stage against the stored upload: the project may have changed since the
+      // Re-run every stage against the stored upload: the journal may have changed since the
       // preview, and the stored preview is a projection for the UI, never the truth acted on.
       const outcome = await validateUpload({
         uploadPath: staging.uploadPath,
@@ -337,25 +289,11 @@ export function createPortabilityService(
         throw fileInvalid(outcome.failure.reason, outcome.failure.details);
       }
 
-      const { project, dates } = readProjectAndSnapshots(accountId);
-      const blockingDates = survivorRangeCheck(
-        dates,
-        outcome.validated.rows.map((row) => row.row.date),
-        input.conflictPolicy,
-        outcome.validated.calendar,
-      );
-      if (blockingDates.length > 0) {
-        // The staging stays confirmable: the other policy may well be allowed, and the client
-        // offers that choice rather than making the user upload the file again.
-        throw new DomainError('import_range_conflict', { details: { blockingDates } });
-      }
-
       const result = await applyImport(
         accountId,
         outcome.validated,
         input.conflictPolicy,
-        project,
-        dates,
+        repos.snapshots.listDates(accountId),
       );
 
       repos.importStagings.consume(accountId, staging.id);

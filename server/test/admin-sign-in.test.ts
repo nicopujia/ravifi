@@ -332,9 +332,6 @@ describe('admin sign-in settings', () => {
     RAVIFI_SMTP_URL: 'memory:',
     RAVIFI_MAIL_FROM: 'Ravifi <ravifi@example.test>',
     RAVIFI_SUPPORT_EMAIL: 'support@example.test',
-    RAVIFI_VAPID_PUBLIC_KEY: 'public',
-    RAVIFI_VAPID_PRIVATE_KEY: 'private',
-    RAVIFI_VAPID_SUBJECT: 'mailto:support@example.test',
   };
   const URL_SETTING = { RAVIFI_ADMIN_VERIFY_URL: 'http://127.0.0.1:8044/sso/verify' };
   const ID_SETTING = { RAVIFI_ADMIN_ACCOUNT_ID: '01HZZZZZZZZZZZZZZZZZZZZZZZ' };

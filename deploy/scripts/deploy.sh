@@ -62,7 +62,7 @@ cp    "$REPO/client/package.json" "$TARGET/client/package.json"
 # from the build tree.
 ( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund )
 # Prove the runtime resolution actually works before this release is allowed to serve traffic.
-( cd "$TARGET" && /usr/bin/node -e "import('@ravifi/shared').then(m => { if (typeof m.projectDay !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
+( cd "$TARGET" && /usr/bin/node -e "import('@ravifi/shared').then(m => { if (typeof m.addDays !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
 
 # Provenance, so `cat /home/nico/services/ravifi/current/RELEASE` answers "what is actually running".
 # Read by the systemd unit as a second EnvironmentFile, so `GET /api/health` reports the commit

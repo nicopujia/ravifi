@@ -5,8 +5,8 @@
  *
  * Publishing a profile is the only setting in Ravifi that changes who can see a person's body.
  * So the consequence is written next to the control, in full, before anything is switched — body
- * photos, measurements, notes and project progress become readable by anyone holding the link —
- * and again inside the confirmation. Nothing is switched by the toggle appearing.
+ * photos, measurements and notes become readable by anyone holding the link — and again inside the
+ * confirmation. Nothing is switched by the toggle appearing.
  *
  * Going back to private needs no confirmation and takes effect immediately: it removes access, and
  * a control that removes exposure should never be harder to reach than the one that grants it.
@@ -34,7 +34,7 @@ function ExposureList(): ReactElement {
       <li>every body photo you have saved;</li>
       <li>every measurement you have recorded, including tested zeroes;</li>
       <li>the Markdown notes attached to your snapshots;</li>
-      <li>your project name, its dates, its day numbers and its charts; and</li>
+      <li>the date of every snapshot, and your charts; and</li>
       <li>your username, which is part of the link.</li>
     </ul>
   );
@@ -146,7 +146,7 @@ export default function ProfileSettingsRoute(): ReactElement {
           Your profile is <strong>{isPublic ? 'public' : 'private'}</strong> right now.{' '}
           {isPublic
             ? 'Anyone holding your link can read it, without signing in.'
-            : 'Only you can see your project, snapshots and photos.'}
+            : 'Only you can see your snapshots and photos.'}
         </p>
       }
     >
@@ -161,7 +161,7 @@ export default function ProfileSettingsRoute(): ReactElement {
         <Banner kind="success" title="Your profile is private">
           <p>
             The link stopped working immediately. Signed-out visitors and other accounts can no
-            longer load your project, your snapshots or your photos.
+            longer load your snapshots or your photos.
           </p>
         </Banner>
       ) : null}
@@ -193,8 +193,8 @@ export default function ProfileSettingsRoute(): ReactElement {
               </p>
               <ExposureList />
               <p>
-                Your email address, password, reminder settings and account controls are never part
-                of a public profile, and no one can edit anything through it.
+                Your email address, password and account controls are never part of a public
+                profile, and no one can edit anything through it.
               </p>
             </>
           )
@@ -274,7 +274,7 @@ export default function ProfileSettingsRoute(): ReactElement {
           <>
             <p>
               Anyone with the link — no account needed — will be able to read your body photos, your
-              measurements, your notes and your project progress.
+              measurements and your notes.
             </p>
             <ExposureList />
             <p>You can switch back to private at any time, and it takes effect immediately.</p>

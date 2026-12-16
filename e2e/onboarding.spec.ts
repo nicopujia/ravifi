@@ -8,7 +8,6 @@
 import {
   expect,
   test,
-  createProject,
   createSnapshot,
   pathOf,
   sentMail,
@@ -22,12 +21,12 @@ const CLIENT_HEADER = { 'x-ravifi-client': '1' };
 test.describe('registration through the first snapshot', () => {
   /**
    * `functional/02` § Registration and verification: until verification succeeds the account "may
-   * authenticate for verification-related purposes but must not create or store a project".
+   * authenticate for verification-related purposes but must not create or store" any progress data.
    *
    * Both halves are asserted, because only one of them is a guarantee: the route guard is what a
    * person meets, and the server is what actually refuses.
    */
-  test('an unverified account cannot store a project', async ({ page }) => {
+  test('an unverified account cannot store a snapshot', async ({ page }) => {
     const account = uniqueUser();
 
     await page.goto('/create-account');
@@ -38,24 +37,24 @@ test.describe('registration through the first snapshot', () => {
 
     // Registration signs the account in, unverified, and says what that costs.
     await page.waitForURL(/\/verify-email/);
-    await expect(page.getByRole('listitem').filter({ hasText: /set up a project/i })).toBeVisible();
+    await expect(page.getByRole('listitem').filter({ hasText: /create or edit snapshots/i })).toBeVisible();
 
-    // The router blocker: /setup sits behind RequireVerified and never renders the project form.
-    await page.goto('/setup');
+    // The router blocker: /snapshots/new sits behind RequireVerified and never renders the form.
+    await page.goto('/snapshots/new');
     await expect(page).toHaveURL(/\/verify-email/);
-    await expect(page.getByLabel('Project name')).toHaveCount(0);
+    await expect(page.getByLabel('Snapshot date')).toHaveCount(0);
 
     // And the server refuses the write itself — session cookie, client header and all.
-    const refused = await page.request.post('/api/project', {
+    const refused = await page.request.post('/api/snapshots', {
       headers: CLIENT_HEADER,
-      data: { name: 'Blocked', startDate: '2026-01-01', durationDays: 1000 },
+      multipart: { payload: JSON.stringify({ date: '2026-01-01' }) },
     });
     expect(refused.status()).toBe(403);
     const body = (await refused.json()) as { error: { code: string } };
     expect(body.error.code).toBe('email_unverified');
   });
 
-  test('register, verify, set up a project, and log a snapshot with a photo', async ({ page }) => {
+  test('register, verify, and log a snapshot with a photo', async ({ page }) => {
     const account = uniqueUser();
 
     await page.goto('/create-account');
@@ -72,11 +71,9 @@ test.describe('registration through the first snapshot', () => {
     // Nothing may claim verification before the server answers, so the confirmed state — not the
     // navigation — is what the rest of the flow waits on.
     await expect(page.getByRole('heading', { name: 'Email address confirmed' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /set up your project/i })).toBeVisible();
-
-    await createProject(page, { name: 'Journey', startDate: '2026-01-01', durationDays: 1000 });
+    await page.getByRole('link', { name: 'Go to your timeline' }).click();
     await expect(page).toHaveURL(/\/timeline/);
-    await expect(page.getByRole('heading', { name: 'Journey', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Timeline', level: 1 })).toBeVisible();
 
     // The empty state explains that the first snapshot begins the journal — and it must not
     // contradict the rule the very next screen enforces: `functional/03` § Snapshot fields and
@@ -106,13 +103,12 @@ test.describe('registration through the first snapshot', () => {
     await expect(page).toHaveURL(/\/snapshots\/2026-03-01$/);
 
     await page.goto('/timeline');
-    // The project day is readable without opening the card, and it is the arithmetic of shared's
-    // `projectDay`: 2026-03-01 minus 2026-01-01 is 59 days, plus 1 makes Day 60 of 1000.
-    await expect(page.getByRole('link', { name: 'Day 60 of 1000' })).toBeVisible();
+    // The date is readable without opening the card.
+    await expect(page.getByRole('link', { name: 'Mar 1, 2026' })).toBeVisible();
 
     // Everything the card carries, read from the card itself: the photo, and only the
     // measurements that were actually taken (`functional/04` § Timeline home).
-    const card = page.getByRole('listitem').filter({ hasText: 'Day 60 of 1000' });
+    const card = page.getByRole('listitem').filter({ hasText: 'Mar 1, 2026' });
     await expect(card.getByRole('img', { name: /Progress photo from/i })).toBeVisible();
     await expect(card.getByText('66.4 kg')).toBeVisible();
     await expect(card.getByText('Pull-ups')).toBeVisible();

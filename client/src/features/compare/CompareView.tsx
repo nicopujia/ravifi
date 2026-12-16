@@ -25,23 +25,20 @@ import type { CSSProperties, ReactElement } from 'react';
 import {
   computeDeltas,
   orderComparisonSides,
-  projectDay,
   sortOldestFirst,
   type Delta,
-  type ProjectDto,
   type SnapshotDto,
 } from '@ravifi/shared';
 import {
   Banner,
   ChevronDownIcon,
-  DayRule,
   EmptyState,
   MissingPhoto,
   Photo,
   VisuallyHidden,
   cx,
 } from '../../ui';
-import { formatCalendarDate, formatCalendarDateLong, projectDayLabel, projectDayShort } from '../../lib/format';
+import { daysApartLabel, formatCalendarDate, formatCalendarDateLong } from '../../lib/format';
 import { useIsOwner, useViewer } from '../../lib/viewer';
 import {
   METRIC_LABELS,
@@ -59,7 +56,6 @@ interface Selection {
 interface SideProps {
   role: 'earlier' | 'later';
   snapshot: SnapshotDto;
-  project: ProjectDto;
   options: SnapshotDto[];
   onSelect(snapshotId: string): void;
 }
@@ -69,10 +65,9 @@ const SIDE_COPY = {
   later: { title: 'Later', label: 'Later snapshot' },
 } as const;
 
-function ComparisonSide({ role, snapshot, project, options, onSelect }: SideProps): ReactElement {
+function ComparisonSide({ role, snapshot, options, onSelect }: SideProps): ReactElement {
   const copy = SIDE_COPY[role];
   const controlId = `compare-${role}`;
-  const dateLabel = formatCalendarDateLong(snapshot.date);
   const photo = snapshot.photo;
 
   return (
@@ -86,20 +81,19 @@ function ComparisonSide({ role, snapshot, project, options, onSelect }: SideProp
             src={photo.url}
             width={photo.width}
             height={photo.height}
-            alt={`${copy.title} progress photo, from ${dateLabel}`}
+            alt={`${copy.title} progress photo, from ${formatCalendarDateLong(snapshot.date)}`}
           />
         )}
       </div>
 
-      {/* The caption IS the picker: the native select lies transparent over the day and the date,
-          so the whole block opens the list and nothing is written twice or cut off. */}
+      {/* The caption IS the picker: the native select lies transparent over the date, so
+          the whole block opens the list and nothing is written twice or cut off. */}
       <div className={styles.picker}>
         <div className={styles.caption}>
           {/* The side is named in words, so which snapshot is selected where never depends on a
               highlight color (functional/08 § Legibility and accessibility). */}
           <p className={styles.sideRole}>{copy.title}</p>
-          <h2 className={styles.day}>{projectDayLabel(snapshot.date, project)}</h2>
-          <p className={styles.date}>{dateLabel}</p>
+          <h2 className={styles.date}>{formatCalendarDate(snapshot.date)}</h2>
         </div>
         <ChevronDownIcon size={18} className={styles.chevron} />
         <label htmlFor={controlId}>
@@ -115,7 +109,7 @@ function ComparisonSide({ role, snapshot, project, options, onSelect }: SideProp
         >
           {options.map((option) => (
             <option key={option.id} value={option.id}>
-              {`${projectDayShort(option.date, project)} · ${formatCalendarDate(option.date)}`}
+              {formatCalendarDate(option.date)}
             </option>
           ))}
         </select>
@@ -206,7 +200,7 @@ function sharedRatio(earlier: SnapshotDto, later: SnapshotDto): CSSProperties {
 export function CompareView(): ReactElement {
   const viewer = useViewer();
   const isOwner = useIsOwner();
-  const { project, snapshots } = viewer;
+  const { snapshots } = viewer;
 
   const ordered = useMemo(() => sortOldestFirst(snapshots), [snapshots]);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -215,12 +209,16 @@ export function CompareView(): ReactElement {
   const newest = ordered[ordered.length - 1];
 
   // The selection is derived, never synchronised by an effect: a deleted or re-dated snapshot
-  // falls back to the earliest and latest of whatever the cache now holds.
+  // falls back to the opening pair of whatever the cache now holds.
   const resolve = (id: string | undefined): SnapshotDto | undefined =>
     id === undefined ? undefined : ordered.find((snapshot) => snapshot.id === id);
 
-  const first = resolve(selection?.a) ?? oldest;
-  const second = resolve(selection?.b) ?? newest;
+  // It opens on the widest pair that has photos on both sides. With fewer than two photos it opens
+  // on the earliest and latest entries.
+  const withPhotos = ordered.filter((snapshot) => snapshot.photo !== null);
+  const opening = withPhotos.length >= 2 ? withPhotos : ordered;
+  const first = resolve(selection?.a) ?? opening[0];
+  const second = resolve(selection?.b) ?? opening[opening.length - 1];
 
   if (oldest === undefined || newest === undefined || first === undefined || second === undefined) {
     return (
@@ -263,7 +261,6 @@ export function CompareView(): ReactElement {
           <ComparisonSide
             role="earlier"
             snapshot={earlier}
-            project={project}
             options={ordered}
             onSelect={(id) => {
               setSelection({ a: id, b: later.id });
@@ -272,7 +269,6 @@ export function CompareView(): ReactElement {
           <ComparisonSide
             role="later"
             snapshot={later}
-            project={project}
             options={ordered}
             onSelect={(id) => {
               setSelection({ a: earlier.id, b: id });
@@ -285,16 +281,7 @@ export function CompareView(): ReactElement {
             <h2 className={styles.changesTitle} id="compare-changes">
               Change
             </h2>
-            <p className={styles.changesRange}>
-              {projectDayShort(earlier.date, project)} to {projectDayShort(later.date, project)}
-            </p>
-            <div className={styles.rule}>
-              <DayRule
-                days={project.durationDays}
-                marks={[projectDay(earlier.date, project), projectDay(later.date, project)]}
-                span
-              />
-            </div>
+            <p className={styles.changesRange}>{daysApartLabel(earlier.date, later.date)}</p>
           </div>
 
           {sameSnapshot && !singleSnapshot ? (

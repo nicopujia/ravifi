@@ -9,8 +9,7 @@
  *    and weight stays the canonical decimal *string* it was written as. No `snake_case` name
  *    reaches a service, a route or a payload (`architecture/01` § Naming conventions).
  * 2. **Every account-owned read and write is account-scoped in SQL.** The first parameter is the
- *    owning `accountId`, or a `projectId`/`subscriptionId` the caller has already resolved from
- *    one, and it appears in the `WHERE` clause. That is what makes another account's row return
+ *    owning `accountId` and it appears in the `WHERE` clause. That is what makes another account's row return
  *    `undefined` rather than a `403` (`architecture/10-security-and-privacy.md` § Authorization
  *    enforcement points). The only exceptions are the three credential/scoping resolvers —
  *    `sessions.findByTokenHash`, `tokens.findByHash`, `photos.findOwnerAccountId` — and the two
@@ -26,9 +25,6 @@ import { createAccountsRepository } from './accounts.js';
 import { createAccountTokensRepository } from './tokens.js';
 import { createImportStagingsRepository } from './import-stagings.js';
 import { createPhotosRepository } from './photos.js';
-import { createProjectsRepository } from './projects.js';
-import { createPushSubscriptionsRepository } from './push-subscriptions.js';
-import { createReminderScheduleRepository } from './reminder-schedule.js';
 import { createSessionsRepository } from './sessions.js';
 import { createSnapshotsRepository } from './snapshots.js';
 import { createPrepare } from './sql.js';
@@ -36,22 +32,16 @@ import type { AccountsRepository } from './accounts.js';
 import type { AccountTokensRepository } from './tokens.js';
 import type { ImportStagingsRepository } from './import-stagings.js';
 import type { PhotosRepository } from './photos.js';
-import type { ProjectsRepository } from './projects.js';
-import type { PushSubscriptionsRepository } from './push-subscriptions.js';
-import type { ReminderScheduleRepository } from './reminder-schedule.js';
 import type { SessionsRepository } from './sessions.js';
 import type { SnapshotsRepository } from './snapshots.js';
 import type { Clock, IdGenerator } from '../types.js';
 
 export interface Repositories {
   accounts: AccountsRepository;
-  projects: ProjectsRepository;
   snapshots: SnapshotsRepository;
   photos: PhotosRepository;
   sessions: SessionsRepository;
   tokens: AccountTokensRepository;
-  pushSubscriptions: PushSubscriptionsRepository;
-  reminderSchedule: ReminderScheduleRepository;
   importStagings: ImportStagingsRepository;
 }
 
@@ -64,13 +54,10 @@ export function createRepositories(
   const prepare = createPrepare(db);
   return {
     accounts: createAccountsRepository(prepare, ids, clock),
-    projects: createProjectsRepository(prepare, ids, clock),
     snapshots: createSnapshotsRepository(prepare, ids, clock),
     photos: createPhotosRepository(prepare, ids, clock),
     sessions: createSessionsRepository(prepare, ids, clock),
     tokens: createAccountTokensRepository(prepare, ids, clock),
-    pushSubscriptions: createPushSubscriptionsRepository(prepare, ids, clock),
-    reminderSchedule: createReminderScheduleRepository(prepare, ids, clock),
     importStagings: createImportStagingsRepository(prepare, ids, clock),
   };
 }
@@ -78,16 +65,12 @@ export function createRepositories(
 /* The mappers and record shapes the layers above program against. */
 
 export { photoUrl, toPhotoDto, toPhotoRecord } from './photos.js';
-export { toProjectDto } from './projects.js';
 export { toSnapshotDto } from './snapshots.js';
 export { toSessionRecord } from './sessions.js';
 export { toAccountTokenRecord } from './tokens.js';
-export { toPushSubscriptionDto, toPushSubscriptionRecord } from './push-subscriptions.js';
-export { toReminderScheduleRecord } from './reminder-schedule.js';
 export { toImportStagingRecord } from './import-stagings.js';
 
 export type { AccountCreateInput, AccountsRepository } from './accounts.js';
-export type { ProjectPatch, ProjectsRepository } from './projects.js';
 export type {
   SnapshotReplaceResult,
   SnapshotWriteInput,
@@ -101,20 +84,6 @@ export type {
   AccountTokenRecord,
   AccountTokensRepository,
 } from './tokens.js';
-export type {
-  PushSubscriptionPatch,
-  PushSubscriptionRecord,
-  PushSubscriptionUpsertInput,
-  PushSubscriptionsRepository,
-} from './push-subscriptions.js';
-export type {
-  DueReminder,
-  ReminderScheduleRecord,
-  ReminderScheduleRepository,
-  ReminderState,
-  ReminderStatePatch,
-  ReminderUpsertInput,
-} from './reminder-schedule.js';
 export type {
   ImportStagingCreateInput,
   ImportStagingKind,

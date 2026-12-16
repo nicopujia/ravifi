@@ -1,17 +1,15 @@
 /**
  * The picture on the landing page: what two snapshots side by side look like in Ravifi.
  *
- * The figures are drawn, not photographed, and the numbers are invented; the caption says both. The
- * ruler between them is the same component the app uses.
+ * The figures are drawn, not photographed, and the numbers are invented; the caption says both.
  */
 
 import type { ReactElement } from 'react';
-import { DayRule } from '../../ui';
+import { formatCalendarDate } from '../../lib/format';
 import styles from './LandingExample.module.css';
 
-const DAYS = 1000;
-const EARLIER_DAY = 1;
-const LATER_DAY = 336;
+const EARLIER_DATE = '2025-09-01';
+const LATER_DATE = '2026-08-02';
 
 const ROWS = [
   { label: 'Weight', earlier: '74.9 kg', change: '+4.3 kg', later: '79.2 kg' },
@@ -54,10 +52,9 @@ export function LandingExample(): ReactElement {
         <div className={styles.print}>
           <Figure build={1} />
         </div>
-        <p className={styles.day}>Day {EARLIER_DAY}</p>
-        <p className={styles.day}>Day {LATER_DAY}</p>
+        <p className={styles.date}>{formatCalendarDate(EARLIER_DATE)}</p>
+        <p className={styles.date}>{formatCalendarDate(LATER_DATE)}</p>
       </div>
-      <DayRule days={DAYS} marks={[EARLIER_DAY, LATER_DAY]} span />
       <dl className={styles.rows}>
         {ROWS.map((row) => (
           <div className={styles.row} key={row.label}>

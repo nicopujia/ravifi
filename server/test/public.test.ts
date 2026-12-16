@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROBOTS_TAG } from '../src/lib/security-headers.js';
-import { createTestApp, seedAccount, seedProject, seedSnapshot, type TestApp } from './helpers/index.js';
+import { createTestApp, seedAccount, seedSnapshot, type TestApp } from './helpers/index.js';
 
 const cleanups: (() => Promise<void>)[] = [];
 
@@ -32,10 +32,9 @@ function profileUrl(username: string): string {
 }
 
 describe('public profile', () => {
-  it('serves username, project and the newest-first snapshot list while the profile is public', async () => {
+  it('serves username and the newest-first snapshot list while the profile is public', async () => {
     const t = await makeApp();
     const owner = await seedAccount(t, { username: 'nico', profilePublic: true });
-    await seedProject(t, owner.id, { name: 'Ravifi 100', startDate: '2025-01-01', durationDays: 100 });
     await seedSnapshot(t, owner.id, { date: '2025-01-01', weightKg: '81.4', pullUps: 3, photo: true });
     await seedSnapshot(t, owner.id, { date: '2025-02-01', notesMarkdown: '## Week five' });
 
@@ -44,14 +43,6 @@ describe('public profile', () => {
     expect(response.statusCode).toBe(200);
     const body = response.json();
     expect(body.username).toBe('nico');
-    expect(body.project).toEqual({
-      id: expect.any(String),
-      name: 'Ravifi 100',
-      startDate: '2025-01-01',
-      durationDays: 100,
-      firstDate: '2025-01-01',
-      lastDate: '2025-04-10',
-    });
     expect(body.snapshots.map((s: { date: string }) => s.date)).toEqual(['2025-02-01', '2025-01-01']);
     expect(body.snapshots[0].notesMarkdown).toBe('## Week five');
     // A photo-less snapshot is present with a null photo, not hidden (`functional/06`).
@@ -62,19 +53,18 @@ describe('public profile', () => {
     expect(body.snapshots[1].weightKg).toBe('81.4');
   });
 
-  it('exposes exactly three keys and never a single account field', async () => {
+  it('exposes exactly two keys and never a single account field', async () => {
     const t = await makeApp();
     const owner = await seedAccount(t, {
       username: 'nico',
       email: 'private-address@example.test',
       profilePublic: true,
     });
-    await seedProject(t, owner.id);
     await seedSnapshot(t, owner.id, { date: '2025-01-02' });
 
     const response = await t.app.inject({ method: 'GET', url: profileUrl('nico') });
 
-    expect(Object.keys(response.json()).sort()).toEqual(['project', 'snapshots', 'username']);
+    expect(Object.keys(response.json()).sort()).toEqual(['snapshots', 'username']);
     for (const forbidden of [
       'private-address@example.test',
       'email',
@@ -86,10 +76,19 @@ describe('public profile', () => {
     }
   });
 
+  it('serves an empty list for a public account with no snapshots yet', async () => {
+    const t = await makeApp();
+    await seedAccount(t, { username: 'nico', profilePublic: true });
+
+    const response = await t.app.inject({ method: 'GET', url: profileUrl('nico') });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ username: 'nico', snapshots: [] });
+  });
+
   it('matches the username case-insensitively and needs no session', async () => {
     const t = await makeApp();
-    const owner = await seedAccount(t, { username: 'NicoP', profilePublic: true });
-    await seedProject(t, owner.id);
+    await seedAccount(t, { username: 'NicoP', profilePublic: true });
 
     const mixedCase = await t.app.inject({ method: 'GET', url: profileUrl('nIcOp') });
 
@@ -101,7 +100,6 @@ describe('public profile', () => {
   it('shows a signed-in stranger exactly what a signed-out visitor sees', async () => {
     const t = await makeApp();
     const owner = await seedAccount(t, { username: 'nico', profilePublic: true });
-    await seedProject(t, owner.id);
     await seedSnapshot(t, owner.id, { date: '2025-01-03' });
     const stranger = await seedAccount(t, { username: 'someoneelse' });
 
@@ -117,8 +115,7 @@ describe('public profile', () => {
 
   it('carries the API no-store and noindex headers', async () => {
     const t = await makeApp();
-    const owner = await seedAccount(t, { username: 'nico', profilePublic: true });
-    await seedProject(t, owner.id);
+    await seedAccount(t, { username: 'nico', profilePublic: true });
 
     const response = await t.app.inject({ method: 'GET', url: profileUrl('nico') });
 
@@ -131,29 +128,24 @@ describe('public profile unavailability', () => {
   it('answers private, missing and deleted with byte-identical 404s', async () => {
     const t = await makeApp();
 
-    const priv = await seedAccount(t, { username: 'privateone', profilePublic: false });
-    await seedProject(t, priv.id);
+    await seedAccount(t, { username: 'privateone', profilePublic: false });
 
     const deleted = await seedAccount(t, { username: 'deletedone', profilePublic: true });
-    await seedProject(t, deleted.id);
     await seedSnapshot(t, deleted.id, { date: '2025-01-04' });
     t.deps.repos.accounts.deleteById(deleted.id);
 
-    const noProject = await seedAccount(t, { username: 'projectless', profilePublic: true });
-
     const responses = await Promise.all(
-      ['privateone', 'nobodyhere', 'deletedone', 'projectless', 'AlsoMissing'].map((username) =>
+      ['privateone', 'nobodyhere', 'deletedone', 'AlsoMissing'].map((username) =>
         t.app.inject({ method: 'GET', url: profileUrl(username) }),
       ),
     );
 
-    expect(noProject.id).toBeTruthy();
     for (const response of responses) {
       expect(response.statusCode).toBe(404);
       expect(response.body).toBe(responses[0]?.body);
       expect(response.json().error.code).toBe('not_found');
       // No branch may name the reason.
-      expect(response.body).not.toMatch(/private|deleted|project/i);
+      expect(response.body).not.toMatch(/private|deleted/i);
     }
   });
 
@@ -176,7 +168,6 @@ describe('public profile unavailability', () => {
   it('stops serving the moment the owner switches back to private', async () => {
     const t = await makeApp();
     const owner = await seedAccount(t, { username: 'nico', profilePublic: true });
-    await seedProject(t, owner.id);
 
     expect((await t.app.inject({ method: 'GET', url: profileUrl('nico') })).statusCode).toBe(200);
 
@@ -188,7 +179,6 @@ describe('public profile unavailability', () => {
   it('does not redirect an old username to the new one', async () => {
     const t = await makeApp();
     const owner = await seedAccount(t, { username: 'oldname', profilePublic: true });
-    await seedProject(t, owner.id);
 
     t.deps.repos.accounts.updateUsername(owner.id, 'newname');
 

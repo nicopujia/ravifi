@@ -13,7 +13,6 @@ import type { ApiErrorBody } from '@ravifi/shared';
 import {
   createTestApp,
   seedAccount,
-  seedProject,
   seedSnapshot,
   type SeededAccount,
   type TestApp,
@@ -41,10 +40,9 @@ interface Owner {
   snapshotId: string;
 }
 
-/** An account with a project, one snapshot and one stored photo. */
+/** An account with one snapshot and one stored photo. */
 async function seedOwner(t: TestApp, profilePublic: boolean): Promise<Owner> {
   const account = await seedAccount(t, { verified: true, profilePublic });
-  await seedProject(t, account.id, { startDate: '2025-01-01', durationDays: 100 });
   const snapshot = await seedSnapshot(t, account.id, { date: '2025-01-09', photo: true });
   const photoId = snapshot.photo?.id;
   if (photoId === undefined) throw new Error('seedSnapshot did not attach a photo');

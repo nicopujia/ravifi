@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROBOTS_TAG } from '../src/lib/security-headers.js';
-import { createTestApp, seedAccount, seedProject, type TestApp } from './helpers/index.js';
+import { createTestApp, seedAccount, type TestApp } from './helpers/index.js';
 
 const SHELL_HTML =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
@@ -114,8 +114,7 @@ describe('the SPA shell', () => {
 describe('the three noindex layers', () => {
   it('sets X-Robots-Tag on every /api response', async () => {
     const t = await appWithDist();
-    const owner = await seedAccount(t, { username: 'nico', profilePublic: true });
-    await seedProject(t, owner.id);
+    await seedAccount(t, { username: 'nico', profilePublic: true });
 
     const health = await t.app.inject({ method: 'GET', url: '/api/health' });
     const profile = await t.app.inject({ method: 'GET', url: '/api/public/profiles/nico' });

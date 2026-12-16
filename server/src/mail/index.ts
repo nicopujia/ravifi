@@ -65,7 +65,7 @@ export function renderMail(config: Config, input: MailTemplateInput): MailMessag
     case 'email_verification': {
       const paragraphs = [
         `Hi ${input.username},`,
-        'Confirm this address to finish setting up your Ravifi account. Until you do, Ravifi cannot store a project, snapshots, or photos for you.',
+        'Confirm this address to finish setting up your Ravifi account. Until you do, Ravifi cannot store snapshots or photos for you.',
         'This link is valid for 24 hours.',
       ];
       return {
@@ -115,7 +115,7 @@ export function renderMail(config: Config, input: MailTemplateInput): MailMessag
     case 'email_verified': {
       const paragraphs = [
         `Hi ${input.username},`,
-        'Your email address is confirmed. You can now set up your project and start recording snapshots.',
+        'Your email address is confirmed. You can now start recording snapshots.',
       ];
       return {
         to: input.to,

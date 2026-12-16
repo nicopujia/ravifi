@@ -48,17 +48,11 @@ const FIELD_MESSAGES: Record<string, string> = {
 
   /* -- dates --------------------------------------------------------- */
   date_invalid_format: 'Write the date as YYYY-MM-DD, such as 2026-09-12.',
-  date_outside_project: 'This date is outside your project range.',
   date_required: 'Choose a date for this snapshot.',
 
   /* -- notes --------------------------------------------------------- */
   notes_invalid: 'Notes must be text.',
   notes_too_long: 'Notes must be 20000 characters or fewer.',
-
-  /* -- project ------------------------------------------------------- */
-  project_name_required: 'Give the project a name.',
-  project_name_too_long: 'The project name must be 80 characters or fewer.',
-  duration_invalid: 'The duration must be a whole number of days between 1 and 36500.',
 
   /* -- identity ------------------------------------------------------ */
   username_invalid:
@@ -78,13 +72,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   photo_required: 'Add a photo before saving this snapshot.',
   not_found: 'That item no longer exists.',
 
-  /* -- reminders ----------------------------------------------------- */
-  endpoint_invalid: 'This browser sent an unusable notification address. Try enabling reminders again.',
-  endpoint_too_long: 'This browser sent a notification address that is too long to store.',
-  push_key_invalid: 'This browser sent unusable notification keys. Try enabling reminders again.',
-  time_zone_invalid: 'This installation reported a time zone Ravifi does not recognize.',
-  enabled_invalid: 'The reminder setting must be on or off.',
-
   /* -- import confirmation ------------------------------------------- */
   staging_id_required: 'This import preview expired. Upload the file again.',
   conflict_policy_invalid: 'Choose whether to skip or replace conflicting dates.',
@@ -93,11 +80,7 @@ const FIELD_MESSAGES: Record<string, string> = {
   headers_missing: 'The file is missing required columns.',
   headers_duplicated: 'The file has the same column more than once.',
   format_version_unsupported: 'This row does not use format version 1.',
-  record_type_unknown: 'The record type must be project or snapshot.',
-  project_columns_not_blank: 'Project columns must be empty on a snapshot row.',
-  snapshot_columns_not_blank: 'Snapshot columns must be empty on the project row.',
-  project_start_date_invalid: 'The project start date must be written as YYYY-MM-DD.',
-  project_duration_invalid: 'The project duration must be a whole number of days of at least 1.',
+  record_type_unknown: 'The record type must be snapshot.',
   snapshot_date_invalid: 'The snapshot date must be written as YYYY-MM-DD.',
   snapshot_date_duplicated: 'Another row in this file already uses this date.',
 
@@ -115,9 +98,6 @@ const FIELD_MESSAGES: Record<string, string> = {
   zip_missing_snapshots_csv: 'The ZIP archive does not contain snapshots.csv.',
   csv_empty: 'The CSV file has no rows.',
   csv_unreadable: 'The CSV file could not be read as text.',
-  project_row_missing: 'The file has no project row.',
-  project_row_duplicated: 'The file has more than one project row.',
-  project_row_invalid: 'The project row in the file is not valid.',
 };
 
 /** True when a stable code has a written sentence; used by the coverage test. */
@@ -149,15 +129,10 @@ const API_MESSAGES: Record<ApiErrorCode, string> = {
   invalid_credentials: 'That email and password combination is not correct.',
   invalid_token: 'That link is invalid or has expired. Request a new one.',
   snapshot_date_conflict: 'A snapshot already exists for that date.',
-  project_range_conflict:
-    'Some existing snapshots would fall outside the new project range. Move or delete them first.',
   photo_required: 'This snapshot needs a photo before it can be saved.',
   photo_unprocessable: 'That image could not be processed. Choose a different photo.',
   import_file_invalid: 'That file is not a valid Ravifi export.',
-  import_range_conflict:
-    'The file describes a project range that would leave existing snapshots outside it.',
   import_staging_expired: 'This import preview expired. Upload the file again.',
-  no_active_project: 'This account has no active project yet.',
   payload_too_large: 'That upload is larger than the allowed size.',
   rate_limited: 'Too many attempts. Wait a little and try again.',
   internal_error: 'Something went wrong on the server. Nothing else was changed by this request.',
@@ -187,18 +162,6 @@ export function messageForApiError(error: unknown): string {
       if (only !== undefined) return messageForFieldCode(only);
     }
 
-    // A `project_range_conflict` normally names the snapshot dates that block the range. `POST
-    // /api/project` reuses the code with an EMPTY `blockingDates` for the other 409 the contract
-    // gives that route — the account already has a project (`architecture/04` § Project) — and
-    // that is a different sentence, not a range problem: `functional/02` § Project setup says an
-    // account has one active project and Ravifi does not create additional concurrent ones.
-    if (error.code === 'project_range_conflict') {
-      const blocking = error.details?.['blockingDates'];
-      if (Array.isArray(blocking) && blocking.length === 0) {
-        return 'This account already has an active project. Ravifi keeps one project per account.';
-      }
-    }
-
     if (error.code === 'import_file_invalid') {
       const reason = error.details?.['reason'];
       if (typeof reason === 'string' && hasFieldMessage(reason)) {
@@ -224,9 +187,6 @@ export function messageForApiError(error: unknown): string {
 const IMPORT_FIELD_LABELS: Record<string, string> = {
   formatVersion: 'Format version',
   recordType: 'Record type',
-  name: 'Project name',
-  startDate: 'Project start date',
-  durationDays: 'Project duration',
   date: 'Snapshot date',
   weightKg: 'Weight',
   pullUps: 'Pull-ups',

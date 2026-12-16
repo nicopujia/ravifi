@@ -1,25 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { ProjectDto, SnapshotDto, SnapshotInput } from '@ravifi/shared';
+import type { SnapshotDto, SnapshotInput } from '@ravifi/shared';
 import {
   buildSnapshotFormData,
   conflictingSnapshot,
-  deepLinkSnapshotDate,
   formValuesForNewSnapshot,
   formValuesForSnapshot,
-  initialSnapshotDate,
   snapshotForDate,
   todayLocalDate,
   valuesEqual,
 } from './form-state';
-
-const project: ProjectDto = {
-  id: 'p1',
-  name: 'A thousand days',
-  startDate: '2026-01-01',
-  durationDays: 1000,
-  firstDate: '2026-01-01',
-  lastDate: '2028-09-26',
-};
 
 function snapshot(overrides: Partial<SnapshotDto>): SnapshotDto {
   return {
@@ -47,40 +36,6 @@ describe('todayLocalDate', () => {
 
   it('zero-pads month and day', () => {
     expect(todayLocalDate(new Date(2026, 0, 9, 12))).toBe('2026-01-09');
-  });
-});
-
-describe('initialSnapshotDate', () => {
-  it('uses today when today is inside the project', () => {
-    expect(initialSnapshotDate(project, '2026-06-15')).toBe('2026-06-15');
-  });
-
-  it('uses Day 1 when today precedes the project', () => {
-    expect(initialSnapshotDate(project, '2025-12-31')).toBe('2026-01-01');
-  });
-
-  it('uses the last day when today follows the project', () => {
-    expect(initialSnapshotDate(project, '2030-01-01')).toBe('2028-09-26');
-  });
-});
-
-describe('deepLinkSnapshotDate', () => {
-  // `functional/05` § Snapshot-independent ritual: activating the notification opens Ravifi at the
-  // MILESTONE date's snapshot flow. Push delivery may be delayed and a notification can sit in the
-  // tray for days, so the date in the link — not today — is what the flow opens on.
-  it('accepts a milestone date inside the project', () => {
-    expect(deepLinkSnapshotDate(project, '2026-04-10')).toBe('2026-04-10');
-    expect(deepLinkSnapshotDate(project, project.firstDate)).toBe(project.firstDate);
-    expect(deepLinkSnapshotDate(project, project.lastDate)).toBe(project.lastDate);
-  });
-
-  it('ignores a missing, malformed or out-of-project date rather than trusting the URL', () => {
-    expect(deepLinkSnapshotDate(project, null)).toBeNull();
-    expect(deepLinkSnapshotDate(project, '')).toBeNull();
-    expect(deepLinkSnapshotDate(project, 'tomorrow')).toBeNull();
-    expect(deepLinkSnapshotDate(project, '2026-02-30')).toBeNull();
-    expect(deepLinkSnapshotDate(project, '2025-12-31')).toBeNull();
-    expect(deepLinkSnapshotDate(project, '2028-09-27')).toBeNull();
   });
 });
 

@@ -50,7 +50,7 @@ export default function CreateAccountRoute(): ReactElement {
   return (
     <AuthPage
       title="Create account"
-      intro="An account holds one project, its snapshots and its photos. Ravifi sends a verification message to the address you give here."
+      intro="An account holds your snapshots and their photos. Ravifi sends a verification message to the address you give here."
       error={form.formError}
       footer={
         <p>

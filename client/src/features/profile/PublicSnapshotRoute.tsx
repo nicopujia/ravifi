@@ -2,7 +2,7 @@
  * `/u/:username/day/:date` — one snapshot of a shared journal.
  *
  * It renders {@link SnapshotDetail}, the same reading view the owner opens: the photo in its
- * aspect-ratio box (or the clear no-photo state of an imported entry), the project day, the
+ * aspect-ratio box (or the clear no-photo state of an imported entry), the
  * calendar date, every filled measurement and the rendered Markdown notes.
  *
  * The `actions` slot is not passed, so edit, change date, replace photo and delete are absent

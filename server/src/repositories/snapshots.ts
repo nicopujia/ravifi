@@ -16,7 +16,7 @@ import type { Clock, IdGenerator } from '../types.js';
 
 interface SnapshotColumns {
   id: string;
-  project_id: string;
+  account_id: string;
   snapshot_date: string;
   weight_kg: string | null;
   pull_ups: number | null;
@@ -53,28 +53,28 @@ export interface SnapshotReplaceResult {
 
 export interface SnapshotsRepository {
   /** The complete list, newest first — `architecture/04-api-contract.md` § Snapshots. */
-  listByProject(projectId: string): SnapshotDto[];
+  listByAccount(accountId: string): SnapshotDto[];
   /** Oldest first; the order the CSV exporter writes rows in. */
-  listByProjectAscending(projectId: string): SnapshotDto[];
+  listByAccountAscending(accountId: string): SnapshotDto[];
   findById(accountId: string, snapshotId: string): SnapshotDto | undefined;
-  findByDate(projectId: string, date: DateString): SnapshotDto | undefined;
-  /** A taken date raises the raw `UNIQUE(project_id, snapshot_date)` error for the service. */
-  create(projectId: string, input: SnapshotWriteInput): SnapshotDto;
-  update(projectId: string, snapshotId: string, input: SnapshotWriteInput): SnapshotDto | undefined;
-  deleteById(projectId: string, snapshotId: string): boolean;
+  findByDate(accountId: string, date: DateString): SnapshotDto | undefined;
+  /** A taken date raises the raw `UNIQUE(account_id, snapshot_date)` error for the service. */
+  create(accountId: string, input: SnapshotWriteInput): SnapshotDto;
+  update(accountId: string, snapshotId: string, input: SnapshotWriteInput): SnapshotDto | undefined;
+  deleteById(accountId: string, snapshotId: string): boolean;
   /** Every occupied date, ascending; the input to the shared range checks. */
-  listDates(projectId: string): DateString[];
+  listDates(accountId: string): DateString[];
   /**
    * Delete-plus-insert for one date, the `replace` conflict policy of
    * `architecture/08-import-export-pipeline.md` § Atomic application. Full replacement semantics
    * — blanks overwriting values, photo removal — follow from the mechanism.
    */
-  replaceForDate(projectId: string, input: SnapshotWriteInput): SnapshotReplaceResult;
-  countByProject(projectId: string): number;
+  replaceForDate(accountId: string, input: SnapshotWriteInput): SnapshotReplaceResult;
+  countByAccount(accountId: string): number;
 }
 
 const SELECT = `
-  SELECT s.id, s.project_id, s.snapshot_date, s.weight_kg, s.pull_ups, s.push_ups,
+  SELECT s.id, s.account_id, s.snapshot_date, s.weight_kg, s.pull_ups, s.push_ups,
          s.pistol_squats_left, s.pistol_squats_right, s.run_1km_seconds, s.notes_markdown,
          s.photo_id, s.created_at, s.updated_at,
          ph.width  AS photo_width,
@@ -113,32 +113,32 @@ export function createSnapshotsRepository(
   ids: IdGenerator,
   clock: Clock,
 ): SnapshotsRepository {
-  function selectById(projectId: string, snapshotId: string): SnapshotDto | undefined {
+  function selectById(accountId: string, snapshotId: string): SnapshotDto | undefined {
     const row = prepare<SnapshotColumns>(
-      `${SELECT} WHERE s.id = ? AND s.project_id = ?`,
-    ).get(snapshotId, projectId);
+      `${SELECT} WHERE s.id = ? AND s.account_id = ?`,
+    ).get(snapshotId, accountId);
     return row ? toSnapshotDto(row) : undefined;
   }
 
-  function selectByDate(projectId: string, date: DateString): SnapshotDto | undefined {
+  function selectByDate(accountId: string, date: DateString): SnapshotDto | undefined {
     const row = prepare<SnapshotColumns>(
-      `${SELECT} WHERE s.project_id = ? AND s.snapshot_date = ?`,
-    ).get(projectId, date);
+      `${SELECT} WHERE s.account_id = ? AND s.snapshot_date = ?`,
+    ).get(accountId, date);
     return row ? toSnapshotDto(row) : undefined;
   }
 
-  function insert(projectId: string, input: SnapshotWriteInput): SnapshotDto {
+  function insert(accountId: string, input: SnapshotWriteInput): SnapshotDto {
     const id = ids.ulid();
     const nowIso = clock.nowIso();
     prepare(
       `INSERT INTO snapshots
-         (id, project_id, snapshot_date, weight_kg, pull_ups, push_ups,
+         (id, account_id, snapshot_date, weight_kg, pull_ups, push_ups,
           pistol_squats_left, pistol_squats_right, run_1km_seconds, notes_markdown,
           photo_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
-      projectId,
+      accountId,
       input.date,
       input.weightKg,
       input.pullUps,
@@ -151,39 +151,35 @@ export function createSnapshotsRepository(
       nowIso,
       nowIso,
     );
-    return requireRow(selectById(projectId, id), 'snapshot');
+    return requireRow(selectById(accountId, id), 'snapshot');
   }
 
   return {
-    listByProject(projectId) {
-      return prepare<SnapshotColumns>(`${SELECT} WHERE s.project_id = ? ORDER BY s.snapshot_date DESC`)
-        .all(projectId)
+    listByAccount(accountId) {
+      return prepare<SnapshotColumns>(`${SELECT} WHERE s.account_id = ? ORDER BY s.snapshot_date DESC`)
+        .all(accountId)
         .map(toSnapshotDto);
     },
 
-    listByProjectAscending(projectId) {
-      return prepare<SnapshotColumns>(`${SELECT} WHERE s.project_id = ? ORDER BY s.snapshot_date ASC`)
-        .all(projectId)
+    listByAccountAscending(accountId) {
+      return prepare<SnapshotColumns>(`${SELECT} WHERE s.account_id = ? ORDER BY s.snapshot_date ASC`)
+        .all(accountId)
         .map(toSnapshotDto);
     },
 
     findById(accountId, snapshotId) {
-      const row = prepare<SnapshotColumns>(
-        `${SELECT} JOIN projects pr ON pr.id = s.project_id
-          WHERE s.id = ? AND pr.account_id = ?`,
-      ).get(snapshotId, accountId);
-      return row ? toSnapshotDto(row) : undefined;
+      return selectById(accountId, snapshotId);
     },
 
-    findByDate(projectId, date) {
-      return selectByDate(projectId, date);
+    findByDate(accountId, date) {
+      return selectByDate(accountId, date);
     },
 
-    create(projectId, input) {
-      return insert(projectId, input);
+    create(accountId, input) {
+      return insert(accountId, input);
     },
 
-    update(projectId, snapshotId, input) {
+    update(accountId, snapshotId, input) {
       const changes = prepare(
         `UPDATE snapshots
             SET snapshot_date       = ?,
@@ -196,7 +192,7 @@ export function createSnapshotsRepository(
                 notes_markdown      = ?,
                 photo_id            = ?,
                 updated_at          = ?
-          WHERE id = ? AND project_id = ?`,
+          WHERE id = ? AND account_id = ?`,
       ).run(
         input.date,
         input.weightKg,
@@ -209,42 +205,42 @@ export function createSnapshotsRepository(
         input.photoId,
         clock.nowIso(),
         snapshotId,
-        projectId,
+        accountId,
       ).changes;
       if (changes === 0) return undefined;
-      return selectById(projectId, snapshotId);
+      return selectById(accountId, snapshotId);
     },
 
-    deleteById(projectId, snapshotId) {
+    deleteById(accountId, snapshotId) {
       return (
-        prepare('DELETE FROM snapshots WHERE id = ? AND project_id = ?').run(snapshotId, projectId)
+        prepare('DELETE FROM snapshots WHERE id = ? AND account_id = ?').run(snapshotId, accountId)
           .changes > 0
       );
     },
 
-    listDates(projectId) {
+    listDates(accountId) {
       return prepare<{ snapshot_date: string }>(
-        'SELECT snapshot_date FROM snapshots WHERE project_id = ? ORDER BY snapshot_date ASC',
+        'SELECT snapshot_date FROM snapshots WHERE account_id = ? ORDER BY snapshot_date ASC',
       )
-        .all(projectId)
+        .all(accountId)
         .map((row) => row.snapshot_date);
     },
 
-    replaceForDate(projectId, input) {
-      const existing = selectByDate(projectId, input.date);
+    replaceForDate(accountId, input) {
+      const existing = selectByDate(accountId, input.date);
       if (existing) {
-        prepare('DELETE FROM snapshots WHERE id = ? AND project_id = ?').run(existing.id, projectId);
+        prepare('DELETE FROM snapshots WHERE id = ? AND account_id = ?').run(existing.id, accountId);
       }
       return {
-        snapshot: insert(projectId, input),
+        snapshot: insert(accountId, input),
         replacedPhotoId: existing?.photo?.id ?? null,
       };
     },
 
-    countByProject(projectId) {
+    countByAccount(accountId) {
       const row = prepare<{ total: number }>(
-        'SELECT COUNT(*) AS total FROM snapshots WHERE project_id = ?',
-      ).get(projectId);
+        'SELECT COUNT(*) AS total FROM snapshots WHERE account_id = ?',
+      ).get(accountId);
       return row?.total ?? 0;
     },
   };

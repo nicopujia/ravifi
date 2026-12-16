@@ -15,12 +15,12 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import type { ProjectDto, SnapshotDto } from '@ravifi/shared';
+import type { SnapshotDto } from '@ravifi/shared';
 import { Button, ConfirmDialog, LinkButton } from '../../ui';
 import { useDocumentTitle } from '../../app/useDocumentTitle';
 import { api } from '../../lib/api';
 import { useConnectivity } from '../../lib/connectivity';
-import { formatCalendarDateLong, projectDayShort } from '../../lib/format';
+import { formatCalendarDateLong } from '../../lib/format';
 import { messageForApiError } from '../../lib/messages';
 import { useInvalidateProgress } from '../../lib/queries';
 import { useViewer } from '../../lib/viewer';
@@ -29,13 +29,7 @@ import { MissingSnapshot } from './EditSnapshotRoute';
 import { SnapshotDetail } from './SnapshotDetail';
 import { snapshotForDate } from './form-state';
 
-function OwnerActions({
-  snapshot,
-  project,
-}: {
-  snapshot: SnapshotDto;
-  project: ProjectDto;
-}): ReactElement {
+function OwnerActions({ snapshot }: { snapshot: SnapshotDto }): ReactElement {
   const navigate = useNavigate();
   const invalidateProgress = useInvalidateProgress();
   const { online } = useConnectivity();
@@ -44,7 +38,7 @@ function OwnerActions({
   const remove = useMutation({
     mutationFn: () => api.del(`/api/snapshots/${encodeURIComponent(snapshot.id)}`),
     onSuccess: async () => {
-      // Deletion changes every progress view, so both queries move together and the timeline is
+      // Deletion changes every progress view, so the cache is refreshed first and the timeline is
       // already correct when this route unmounts.
       await invalidateProgress();
       setConfirming(false);
@@ -84,9 +78,9 @@ function OwnerActions({
         body={
           <>
             <p>
-              {projectDayShort(snapshot.date, project)}, {formatCalendarDateLong(snapshot.date)}{' '}
-              will be removed from your timeline, comparisons, charts and public profile, together
-              with its photo and notes. This cannot be undone.
+              The snapshot from {formatCalendarDateLong(snapshot.date)} will be removed from your
+              timeline, comparisons, charts and public profile, together with its photo and notes.
+              This cannot be undone.
             </p>
             {online ? null : (
               <p>
@@ -120,7 +114,7 @@ function DocumentTitle({ title }: { title: string }): null {
 }
 
 function OwnerSnapshot({ date }: { date: string }): ReactElement {
-  const { project, snapshots } = useViewer();
+  const { snapshots } = useViewer();
   const snapshot = snapshotForDate(snapshots, date);
 
   if (snapshot === null) {
@@ -134,13 +128,8 @@ function OwnerSnapshot({ date }: { date: string }): ReactElement {
 
   return (
     <>
-      <DocumentTitle
-        title={`${projectDayShort(snapshot.date, project)} · ${formatCalendarDateLong(snapshot.date)}`}
-      />
-      <SnapshotDetail
-        snapshot={snapshot}
-        actions={<OwnerActions snapshot={snapshot} project={project} />}
-      />
+      <DocumentTitle title={formatCalendarDateLong(snapshot.date)} />
+      <SnapshotDetail snapshot={snapshot} actions={<OwnerActions snapshot={snapshot} />} />
     </>
   );
 }

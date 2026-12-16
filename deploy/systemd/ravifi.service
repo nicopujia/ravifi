@@ -1,8 +1,7 @@
 # systemd *user* service (see deploy/scripts/install-systemd.sh; needs `loginctl enable-linger nico`).
 #
 # One instance, always. .jri/specs/architecture/00-overview.md fixes a single writer for the
-# SQLite file and a single owner of the reminder scheduler, so this unit must never be templated,
-# scaled, or run alongside a second copy.
+# SQLite file, so this unit must never be templated, scaled, or run alongside a second copy.
 [Unit]
 Description=Ravifi
 After=network-online.target

@@ -1,5 +1,5 @@
 /* Export and import. The preview is the substance of this page, so it is laid out as readable
-   blocks rather than a dense table: totals, then what would change, then every rejected row. */
+   blocks rather than a dense table: totals, then every rejected row. */
 
 .file {
   inline-size: 100%;
@@ -25,42 +25,6 @@
 
 .subheading:not(:first-child) {
   margin-block-start: var(--space-4);
-}
-
-.changes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  list-style: none;
-}
-
-.change {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-block: var(--space-2);
-  border-block-end: 1px solid var(--border-subtle);
-}
-
-.changeField {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.changeValues {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: baseline;
-}
-
-.changeFrom {
-  color: var(--text-secondary);
-  text-decoration: line-through;
-}
-
-.changeTo {
-  font-weight: var(--font-weight-medium);
 }
 
 .invalidRows {
@@ -145,26 +109,5 @@
 }
 
 .policyBody {
-  font-size: var(--font-size-sm);
-}
-
-.blockedNote {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.dates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  list-style: none;
-  padding: 0;
-}
-
-.date {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
   font-size: var(--font-size-sm);
 }

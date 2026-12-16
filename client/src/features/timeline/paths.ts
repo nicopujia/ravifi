@@ -2,7 +2,7 @@
  * Where a snapshot lives, for whoever is looking.
  *
  * The owner reads `/snapshots/:date`; a visitor reads `/u/:username/day/:date`. Snapshots are
- * addressed by calendar date because a date is unique inside a project and is what a person can
+ * addressed by calendar date because a date is unique inside an account and is what a person can
  * read in the URL (`architecture/06-client-architecture.md` § Route table).
  *
  * The shared views never branch on the viewer to build a link — they call this.

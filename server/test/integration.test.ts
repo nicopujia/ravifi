@@ -5,8 +5,7 @@
  * the surface of `architecture/04-api-contract.md` is registered in full, that every failure — no
  * matter which module raised it — leaves the process as the one error envelope with the status
  * `shared`'s `ERROR_STATUS` assigns, and that the background jobs the runtime registers are the
- * three of `architecture/05-server-runtime.md` § Background jobs with a real reminder dispatcher
- * behind the first of them.
+ * two cleanup jobs of `architecture/05-server-runtime.md` § Background jobs.
  */
 
 import { access, readdir } from 'node:fs/promises';
@@ -15,20 +14,19 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ERROR_STATUS,
   V1_COLUMN_NAMES,
-  serializeProjectRow,
   serializeSnapshotRow,
   type ApiErrorBody,
   type ApiErrorCode,
 } from '@ravifi/shared';
 import { photoPath, tmpUploadDir } from '../src/lib/paths.js';
 import { createPortabilityService } from '../src/services/portability.js';
-import { createJobRunner, registerCoreJobs, getReminderDispatch } from '../src/jobs.js';
+import { createJobRunner, registerCoreJobs } from '../src/jobs.js';
 import {
   createTestApp,
   fixtureJpeg,
   fixtureZip,
   seedAccount,
-  seedProject,
+  seedSnapshot,
   signedInHeaders,
   type TestApp,
 } from './helpers/index.js';
@@ -46,9 +44,6 @@ const CONTRACT: { method: string; url: string }[] = [
   { method: 'PATCH', url: '/api/account/username' },
   { method: 'PATCH', url: '/api/account/profile-visibility' },
   { method: 'POST', url: '/api/account/delete' },
-  { method: 'GET', url: '/api/project' },
-  { method: 'POST', url: '/api/project' },
-  { method: 'PATCH', url: '/api/project' },
   { method: 'GET', url: '/api/snapshots' },
   { method: 'GET', url: '/api/snapshots/:snapshotId' },
   { method: 'POST', url: '/api/snapshots' },
@@ -59,11 +54,6 @@ const CONTRACT: { method: string; url: string }[] = [
   { method: 'GET', url: '/api/export' },
   { method: 'POST', url: '/api/import/preview' },
   { method: 'POST', url: '/api/import/confirm' },
-  { method: 'GET', url: '/api/push/public-key' },
-  { method: 'GET', url: '/api/push/subscriptions' },
-  { method: 'PUT', url: '/api/push/subscriptions' },
-  { method: 'PATCH', url: '/api/push/subscriptions/:subscriptionId' },
-  { method: 'DELETE', url: '/api/push/subscriptions/:subscriptionId' },
 ];
 
 let t: TestApp;
@@ -109,31 +99,23 @@ describe('the error envelope', () => {
     const cases: { code: ApiErrorCode; response: Awaited<ReturnType<typeof t.app.inject>> }[] = [
       {
         code: 'unauthenticated',
-        response: await t.app.inject({ method: 'GET', url: '/api/project' }),
+        response: await t.app.inject({ method: 'GET', url: '/api/snapshots' }),
       },
       {
         code: 'email_unverified',
         response: await t.app.inject({
           method: 'GET',
-          url: '/api/project',
+          url: '/api/snapshots',
           headers: signedInHeaders(unverified),
         }),
       },
       {
         code: 'forbidden',
         response: await t.app.inject({
-          method: 'POST',
-          url: '/api/project',
+          method: 'PATCH',
+          url: '/api/account/username',
           headers: { cookie: account.cookie },
-          payload: { name: 'P', startDate: '2025-01-01', durationDays: 10 },
-        }),
-      },
-      {
-        code: 'no_active_project',
-        response: await t.app.inject({
-          method: 'GET',
-          url: '/api/project',
-          headers: signedInHeaders(account),
+          payload: { username: 'another-name' },
         }),
       },
       {
@@ -143,10 +125,10 @@ describe('the error envelope', () => {
       {
         code: 'validation_failed',
         response: await t.app.inject({
-          method: 'POST',
-          url: '/api/project',
+          method: 'PATCH',
+          url: '/api/account/username',
           headers: signedInHeaders(account),
-          payload: { name: '', startDate: 'not-a-date', durationDays: 0 },
+          payload: { username: '' },
         }),
       },
       {
@@ -185,23 +167,6 @@ describe('the error envelope', () => {
     }
   });
 
-  it('gives a 409 project conflict the blockingDates the contract types on it', async () => {
-    const account = await seedAccount(t, { verified: true });
-    await seedProject(t, account.id);
-
-    const response = await t.app.inject({
-      method: 'POST',
-      url: '/api/project',
-      headers: signedInHeaders(account),
-      payload: { name: 'Second', startDate: '2025-01-01', durationDays: 100 },
-    });
-
-    expect(response.statusCode).toBe(ERROR_STATUS.project_range_conflict);
-    const error = errorOf(response.payload);
-    expect(error.code).toBe('project_range_conflict');
-    expect(error.details?.blockingDates).toEqual([]);
-  });
-
   it('answers a rate-limited caller with the envelope and a Retry-After header', async () => {
     const payload = { email: `flood-${Date.now()}@example.test`, password: 'not-a-real-password' };
     let limited: Awaited<ReturnType<typeof t.app.inject>> | null = null;
@@ -224,21 +189,11 @@ describe('the error envelope', () => {
 });
 
 describe('background jobs', () => {
-  it('registers the three jobs of the runtime document', () => {
+  it('registers the two jobs of the runtime document', () => {
     const runner = createJobRunner(t.deps);
     registerCoreJobs(runner, t.deps);
 
-    expect(runner.names()).toEqual(['reminder-dispatch', 'expired-cleanup', 'photo-gc']);
-  });
-
-  it('has a real reminder dispatcher behind the reminder-dispatch job', async () => {
-    // Not a no-op placeholder: the body runs and touches the schedule without throwing, whether it
-    // was registered by importing the service or loaded by the job's own fallback.
-    await expect(getReminderDispatch()(t.deps)).resolves.toBeUndefined();
-
-    const runner = createJobRunner(t.deps);
-    registerCoreJobs(runner, t.deps);
-    await expect(runner.runOnce('reminder-dispatch')).resolves.toBeUndefined();
+    expect(runner.names()).toEqual(['expired-cleanup', 'photo-gc']);
   });
 });
 
@@ -255,7 +210,6 @@ describe('account deletion', () => {
 
     const header = [...V1_COLUMN_NAMES];
     const rows = [
-      serializeProjectRow({ projectName: 'Imported', startDate: '2025-01-01', durationDays: 100 }),
       serializeSnapshotRow({
         date: '2025-01-02',
         weightKg: null,
@@ -316,16 +270,16 @@ describe('account deletion', () => {
 describe('import atomicity', () => {
   /**
    * `architecture/08-import-export-pipeline.md` § Atomic application: the rollback that unlinks
-   * the files of step 1 belongs to the pre-commit failure path only. A failure in step 4 or step 5
-   * — here the reminder recompute of step 5 — must leave the committed rows pointing at real
-   * bytes rather than take the photos down with it.
+   * the files of step 1 belongs to the pre-commit failure path only. A failure in step 4
+   * — here the unlink of the photo the import replaced — must leave the committed rows pointing
+   * at real bytes rather than take the photos down with it.
    */
   it('keeps the committed photo files when a post-commit step fails', async () => {
     const account = await seedAccount(t, { verified: true });
+    const replaced = await seedSnapshot(t, account.id, { date: '2025-01-02', photo: true });
 
     const header = [...V1_COLUMN_NAMES];
     const rows = [
-      serializeProjectRow({ projectName: 'Imported', startDate: '2025-01-01', durationDays: 100 }),
       serializeSnapshotRow({
         date: '2025-01-02',
         weightKg: null,
@@ -347,9 +301,11 @@ describe('import atomicity', () => {
       { name: 'photos/2025-01-02.jpg', data: await fixtureJpeg(64, 48) },
     ]);
 
-    const failing = createPortabilityService(t.deps, {
-      recomputeSchedule: () => {
-        throw new Error('recompute blew up after the commit');
+    const failing = createPortabilityService({
+      ...t.deps,
+      media: {
+        ...t.deps.media,
+        unlink: () => Promise.reject(new Error('unlink blew up after the commit')),
       },
     });
 
@@ -358,16 +314,15 @@ describe('import atomicity', () => {
       truncated: () => false,
     });
     await expect(
-      failing.confirm(account.id, { stagingId: preview.stagingId, conflictPolicy: 'skip' }),
-    ).rejects.toThrow('recompute blew up after the commit');
+      failing.confirm(account.id, { stagingId: preview.stagingId, conflictPolicy: 'replace' }),
+    ).rejects.toThrow('unlink blew up after the commit');
 
-    const project = t.deps.repos.projects.findByAccountId(account.id);
-    expect(project).toBeDefined();
-    const snapshots = t.deps.repos.snapshots.listByProject(project!.id);
+    const snapshots = t.deps.repos.snapshots.listByAccount(account.id);
     expect(snapshots).toHaveLength(1);
 
     const photo = snapshots[0]?.photo;
     expect(photo).not.toBeNull();
+    expect(photo?.id).not.toBe(replaced.photo?.id);
     // The row survived the commit, so its bytes must still be on disk.
     await expect(access(photoPath(t.deps.config, photo!.id))).resolves.toBeUndefined();
   });

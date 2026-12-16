@@ -10,7 +10,7 @@ import { matchRoutes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 
 import { routes } from './index';
-import { RequireProject, RequireSession, RequireVerified } from './guards';
+import { RequireSession, RequireVerified } from './guards';
 
 type Guard = typeof RequireSession;
 
@@ -25,9 +25,7 @@ function guardsFor(pathname: string): Guard[] {
       typeof element === 'object' &&
       element !== null &&
       'type' in element &&
-      (element.type === RequireSession ||
-        element.type === RequireVerified ||
-        element.type === RequireProject)
+      (element.type === RequireSession || element.type === RequireVerified)
     ) {
       guards.push(element.type as Guard);
     }
@@ -39,7 +37,7 @@ describe('route requirements', () => {
   it('lets a signed-in but unverified account sign out and delete itself', () => {
     // `functional/02` § Authentication provides sign-out and § Account deletion lets "an
     // authenticated user" delete their own account; § Registration and verification withholds
-    // only the project, snapshots and photos. Registration signs the account in unverified, so
+    // only the snapshots and photos. Registration signs the account in unverified, so
     // holding these two behind RequireVerified would leave the normal post-registration state
     // with no way off a shared device. Sign-out lives on the settings index; deletion lives at
     // /settings/account.
@@ -47,11 +45,8 @@ describe('route requirements', () => {
     expect(guardsFor('/settings/account')).toEqual([RequireSession]);
   });
 
-  it('keeps everything that touches project data behind verification', () => {
-    // Storing a project, snapshots or photos needs a verified email.
-    for (const path of ['/setup', '/settings/profile', '/settings/portability']) {
-      expect(guardsFor(path), path).toEqual([RequireSession, RequireVerified]);
-    }
+  it('keeps everything that touches the journal behind verification', () => {
+    // Storing snapshots or photos needs a verified email.
     for (const path of [
       '/timeline',
       '/snapshots/new',
@@ -59,10 +54,10 @@ describe('route requirements', () => {
       '/snapshots/2026-01-05/edit',
       '/compare',
       '/charts',
-      '/settings/project',
-      '/settings/reminders',
+      '/settings/profile',
+      '/settings/portability',
     ]) {
-      expect(guardsFor(path), path).toEqual([RequireSession, RequireVerified, RequireProject]);
+      expect(guardsFor(path), path).toEqual([RequireSession, RequireVerified]);
     }
   });
 

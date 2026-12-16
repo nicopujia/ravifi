@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { photoPath, photosRoot } from './lib/paths.js';
 import type { Deps, Logger } from './types.js';
 
-export const REMINDER_DISPATCH_INTERVAL_MS = 60_000;
 export const EXPIRED_CLEANUP_INTERVAL_MS = 60 * 60_000;
 export const PHOTO_GC_INTERVAL_MS = 60 * 60_000;
 
@@ -185,38 +184,8 @@ export async function photoGc(deps: Deps): Promise<void> {
   }
 }
 
-/* ------------------------------------------------------------------ *
- * reminder-dispatch
- * ------------------------------------------------------------------ */
-
-export type ReminderDispatch = (deps: Deps) => Promise<void>;
-
-/**
- * The dispatch loop of `architecture/09-reminders-and-push.md` § Dispatch loop lives in
- * `services/reminders.ts`, which registers itself here when it is imported. The fallback loads it
- * on first tick, so the job dispatches even in a process whose module graph never reached the
- * reminder service — the runner never silently does nothing.
- */
-let reminderDispatch: ReminderDispatch | null = null;
-
-const loadReminderDispatch: ReminderDispatch = async (deps) => {
-  const { dispatchDueReminders } = await import('./services/reminders.js');
-  await dispatchDueReminders(deps);
-};
-
-export function setReminderDispatch(fn: ReminderDispatch): void {
-  reminderDispatch = fn;
-}
-
-export function getReminderDispatch(): ReminderDispatch {
-  return reminderDispatch ?? loadReminderDispatch;
-}
-
-/** Register the three jobs of `architecture/05` § Background jobs on a runner. */
+/** Register the two jobs of `architecture/05` § Background jobs on a runner. */
 export function registerCoreJobs(runner: JobRunner, deps: Deps): void {
-  runner.register('reminder-dispatch', REMINDER_DISPATCH_INTERVAL_MS, () =>
-    getReminderDispatch()(deps),
-  );
   runner.register('expired-cleanup', EXPIRED_CLEANUP_INTERVAL_MS, () => expiredCleanup(deps));
   runner.register('photo-gc', PHOTO_GC_INTERVAL_MS, () => photoGc(deps));
 }

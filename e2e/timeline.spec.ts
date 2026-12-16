@@ -6,7 +6,7 @@
  * What only a browser can prove here:
  *
  * - `functional/04-progress-views.md` § Timeline home — cards are ordered by snapshot CALENDAR
- *   date, newest first, regardless of the order they were created in, `Day N of D` is readable
+ *   date, newest first, regardless of the order they were created in, the date is readable
  *   without opening a card, and blank metrics are absent rather than shown as zero.
  * - `functional/03-snapshots.md` § Viewing, editing, and deleting — the four owner actions exist
  *   on the detail view, an edit round-trips through the server and back into the reading view,
@@ -19,13 +19,11 @@
 import {
   expect,
   test,
-  createProject,
   createSnapshot,
   registerAndVerify,
   uniqueUser,
 } from './helpers';
 
-/** Against a project starting 2026-01-01: day 1 and day 70 (31 + 28 + 11). */
 const FIRST = { date: '2026-01-01', weight: '81.5', pullUps: '3' };
 const SECOND = { date: '2026-03-11', weight: '78.2', pullUps: '9' };
 
@@ -33,7 +31,6 @@ test.describe('a snapshot from the timeline to gone', () => {
   test('timeline, detail, edit and delete', async ({ page }) => {
     const account = uniqueUser('life');
     await registerAndVerify(page, account);
-    await createProject(page, { name: 'Timeline Project', startDate: '2026-01-01', durationDays: 1000 });
 
     // Created newest first, deliberately: the timeline must sort by snapshot date, never by the
     // order rows were written (`functional/04` § Timeline home).
@@ -46,16 +43,16 @@ test.describe('a snapshot from the timeline to gone', () => {
     // Scoped to `main` throughout: the app shell's navigation repeats several of these names,
     // and the timeline is what this scenario is about.
     const main = page.getByRole('main');
-    await expect(main.getByRole('heading', { name: 'Timeline Project', level: 1 })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'Timeline', level: 1 })).toBeVisible();
     await expect(main.getByRole('link', { name: 'New snapshot' })).toBeVisible();
 
     const cards = main.getByRole('listitem');
     await expect(cards).toHaveCount(2);
     // Newest first, and the strongest emphasis says so in words rather than only in colour.
     await expect(cards.nth(0)).toContainText('Latest');
-    await expect(cards.nth(0).getByRole('link', { name: 'Day 70 of 1000' })).toBeVisible();
+    await expect(cards.nth(0).getByRole('link', { name: 'Mar 11, 2026' })).toBeVisible();
     await expect(cards.nth(1)).not.toContainText('Latest');
-    await expect(cards.nth(1).getByRole('link', { name: 'Day 1 of 1000' })).toBeVisible();
+    await expect(cards.nth(1).getByRole('link', { name: 'Jan 1, 2026' })).toBeVisible();
 
     // Filled metrics are on the card; the ones never entered are absent, not zero and not a dash.
     await expect(cards.nth(1)).toContainText('81.5 kg');
@@ -65,11 +62,11 @@ test.describe('a snapshot from the timeline to gone', () => {
 
     /* -- the detail view ------------------------------------------------------------------- */
 
-    await cards.nth(1).getByRole('link', { name: 'Day 1 of 1000' }).click();
+    await cards.nth(1).getByRole('link', { name: 'Jan 1, 2026' }).click();
     await page.waitForURL(`**/snapshots/${FIRST.date}`);
 
-    await expect(main.getByRole('heading', { name: 'Day 1 of 1000', level: 1 })).toBeVisible();
-    await expect(main.getByRole('img', { name: /Progress photo from Day 1/ })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'January 1, 2026', level: 1 })).toBeVisible();
+    await expect(main.getByRole('img', { name: /Progress photo from January 1, 2026/ })).toBeVisible();
     const measurements = main.getByRole('region', { name: 'Measurements' });
     await expect(measurements).toContainText('81.5 kg');
     await expect(measurements).toContainText('3');
@@ -114,7 +111,7 @@ test.describe('a snapshot from the timeline to gone', () => {
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Delete this snapshot?');
     // The confirmation names the entry it is about, so it cannot be answered blind.
-    await expect(dialog).toContainText('Day 1');
+    await expect(dialog).toContainText('January 1, 2026');
     await expect(dialog).toContainText('cannot be undone');
 
     // A native <dialog> shown with showModal(): focus is inside it and the page behind is inert.
@@ -145,7 +142,7 @@ test.describe('a snapshot from the timeline to gone', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Keep it' }).click();
     await expect(page.getByRole('dialog')).toBeHidden();
-    await expect(main.getByRole('heading', { name: 'Day 1 of 1000', level: 1 })).toBeVisible();
+    await expect(main.getByRole('heading', { name: 'January 1, 2026', level: 1 })).toBeVisible();
 
     await deleteButton.click();
     await page.getByRole('button', { name: 'Delete snapshot' }).click();
@@ -155,8 +152,8 @@ test.describe('a snapshot from the timeline to gone', () => {
     await page.waitForURL('**/timeline');
     const remaining = main.getByRole('listitem');
     await expect(remaining).toHaveCount(1);
-    await expect(remaining.nth(0).getByRole('link', { name: 'Day 70 of 1000' })).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Day 1 of 1000' })).toHaveCount(0);
+    await expect(remaining.nth(0).getByRole('link', { name: 'Mar 11, 2026' })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Jan 1, 2026' })).toHaveCount(0);
 
     // It is gone from the server too, not just from this render.
     await page.goto(`/snapshots/${FIRST.date}`);
@@ -165,7 +162,7 @@ test.describe('a snapshot from the timeline to gone', () => {
 
     // And gone from the comparison selectors, which `functional/03` names explicitly.
     await page.goto('/compare');
-    await expect(main.getByText('Day 1 of 1000')).toHaveCount(0);
+    await expect(main.getByText('Jan 1, 2026')).toHaveCount(0);
   });
 });
 
@@ -181,7 +178,6 @@ test.describe('leaving a dirty snapshot form by closing the tab', () => {
     const account = uniqueUser('unload');
     const page = await context.newPage();
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
     await createSnapshot(page, { date: FIRST.date, weight: FIRST.weight });
 
     await page.goto(`/snapshots/${FIRST.date}/edit`);

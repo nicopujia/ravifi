@@ -239,7 +239,7 @@ function DeletionSection({ account }: { account: AccountDto }): ReactElement {
       title="Delete this account"
       description={
         <p>
-          Deleting is permanent and cannot be undone through Ravifi. Export your project first if
+          Deleting is permanent and cannot be undone through Ravifi. Export your journal first if
           you want to keep it — the ZIP export on the{' '}
           <Link to="/settings/portability">export and import page</Link> is a complete portable
           backup, and Ravifi never deletes a file you have downloaded.
@@ -271,14 +271,13 @@ function DeletionSection({ account }: { account: AccountDto }): ReactElement {
           <h3 className={styles.deletionTitle}>What deleting removes</h3>
           <ul className={styles.deletionList}>
             <li>your account and your ability to sign in with it;</li>
-            <li>your active project, including its name, start date and duration;</li>
             <li>every snapshot, with every measurement and every blank;</li>
             <li>every note you have written; and</li>
             <li>every photo you have saved, and the URLs that served them.</li>
           </ul>
           <p>
             Your public profile stops resolving immediately, your sessions on every device are
-            invalidated, reminder delivery stops, and the username becomes unusable for signing in.
+            invalidated, and the username becomes unusable for signing in.
           </p>
 
           <h3 className={styles.deletionTitle}>This cannot be undone</h3>
@@ -353,7 +352,7 @@ function DeletionSection({ account }: { account: AccountDto }): ReactElement {
         body={
           <>
             <p>
-              This deletes <strong>{account.username}</strong>, its project, every snapshot, every
+              This deletes <strong>{account.username}</strong>, every snapshot, every
               note and every photo. It cannot be undone through Ravifi, and no backup will be used
               to bring the account back.
             </p>
@@ -398,8 +397,8 @@ export default function AccountSettingsRoute(): ReactElement {
       title="Account"
       lead={
         <p>
-          Your username and the end of the line. Project settings, visibility, reminders and export
-          live in their own sections.
+          Your username and the end of the line. Visibility and export live in their own
+          sections.
         </p>
       }
     >

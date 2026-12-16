@@ -24,7 +24,7 @@
   fill: var(--border-strong);
 }
 
-.day {
+.date {
   font-size: var(--font-size-lg);
   font-stretch: var(--font-stretch-display);
   font-weight: var(--font-weight-semibold);

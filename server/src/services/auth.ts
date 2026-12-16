@@ -64,7 +64,7 @@ export interface AuthService {
    * Open registration (`functional/02` § Registration and verification). The account starts
    * unverified and private, and a verification message goes out. The caller issues a session: an
    * unverified account must be able to reach the verification flow, while `requireVerified` keeps
-   * it out of every project, snapshot, photo, import, export and push route.
+   * it out of every snapshot, photo, import and export route.
    */
   register(input: RegistrationInput): Promise<AuthenticatedAccount>;
   signIn(input: SignInInput): Promise<AuthenticatedAccount>;

@@ -18,13 +18,11 @@ export { decodeCsv, type DecodeFailureReason, type DecodeResult, type PhysicalRo
 export { resolveImportHeaders, type HeaderIndex, type HeaderResult } from './headers.js';
 export {
   DUPLICATE_DATE_ISSUE,
-  extractProjectRow,
+  dropProjectRows,
   invalidateDuplicateDates,
   validateSnapshotRows,
   type InvalidImportRow,
   type ParsedSnapshotRow,
-  type ProjectRowFailureReason,
-  type ProjectRowResult,
 } from './rows.js';
 export {
   PHOTO_ISSUE_CODES,
@@ -33,7 +31,7 @@ export {
   type PhotoResolutionOptions,
   type ResolvedImportRow,
 } from './photos.js';
-export { classifyConflicts, survivorRangeCheck, type ConflictSplit } from './conflicts.js';
+export { classifyConflicts, type ConflictSplit } from './conflicts.js';
 export {
   buildPreview,
   validateUpload,

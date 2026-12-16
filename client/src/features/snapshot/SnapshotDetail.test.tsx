@@ -2,29 +2,19 @@
  * The order of the snapshot detail view.
  *
  * `functional/04-progress-views.md` § Snapshot detail: "The detail view presents the photo
- * prominently, followed by project day, calendar date, filled metrics, and safely rendered
- * notes." `functional/08` § Information hierarchy fixes the same sequence: photo, project day,
- * calendar date, filled measurements, then notes and secondary actions.
+ * prominently, followed by [...] calendar date, filled metrics, and safely rendered
+ * notes." `functional/08` § Information hierarchy fixes the same sequence: photo, calendar date,
+ * filled measurements, then notes and secondary actions.
  *
  * Nothing in the stylesheet reorders the page — `.detail` is a plain flex column with no `order`
  * — so document order IS the rendered order, and `react-dom/server` can prove it without a DOM.
  */
 
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { ProjectDto, SnapshotDto } from '@ravifi/shared';
+import type { SnapshotDto } from '@ravifi/shared';
 import { describe, expect, it } from 'vitest';
 
-import { ViewerProvider } from '../../lib/viewer';
 import { SnapshotDetail } from './SnapshotDetail';
-
-const project: ProjectDto = {
-  id: 'p1',
-  name: 'A thousand days',
-  startDate: '2026-01-01',
-  durationDays: 1000,
-  firstDate: '2026-01-01',
-  lastDate: '2028-09-26',
-};
 
 const snapshot: SnapshotDto = {
   id: 's1',
@@ -42,27 +32,23 @@ const snapshot: SnapshotDto = {
 
 function markup(withActions: boolean): string {
   return renderToStaticMarkup(
-    <ViewerProvider viewer={{ kind: 'owner', project, snapshots: [snapshot] }}>
-      <SnapshotDetail
-        snapshot={snapshot}
-        actions={withActions ? <button type="button">Edit</button> : undefined}
-      />
-    </ViewerProvider>,
+    <SnapshotDetail
+      snapshot={snapshot}
+      actions={withActions ? <button type="button">Edit</button> : undefined}
+    />,
   );
 }
 
 describe('snapshot detail order', () => {
-  it('puts the photograph before the project day, the date and the measurements', () => {
+  it('puts the photograph before the date and the measurements', () => {
     const html = markup(false);
     const photo = html.indexOf('/api/photos/s1');
-    const day = html.indexOf('Day 5');
-    const date = html.indexOf('January');
+    const date = html.indexOf('<h1');
     const measurements = html.indexOf('Measurements');
     const notes = html.indexOf('Felt strong.');
 
     expect(photo).toBeGreaterThanOrEqual(0);
-    expect(day).toBeGreaterThan(photo);
-    expect(date).toBeGreaterThan(day);
+    expect(date).toBeGreaterThan(photo);
     expect(measurements).toBeGreaterThan(date);
     expect(notes).toBeGreaterThan(measurements);
   });

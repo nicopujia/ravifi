@@ -12,10 +12,7 @@ import {
   CLIENT_HEADER,
   CLIENT_HEADER_VALUE,
   SESSION_COOKIE,
-  projectRange,
   type DateString,
-  type ProjectDto,
-  type ProjectInput,
   type SnapshotDto,
   type SnapshotInput,
 } from '@ravifi/shared';
@@ -112,28 +109,6 @@ export async function seedAccount(
   };
 }
 
-export async function seedProject(
-  t: TestApp,
-  accountId: string,
-  options: Partial<ProjectInput> = {},
-): Promise<ProjectDto> {
-  const name = options.name ?? 'Ravifi 100';
-  const startDate: DateString = options.startDate ?? '2025-01-01';
-  const durationDays = options.durationDays ?? 100;
-
-  const id = t.deps.ids.ulid();
-  const nowIso = t.deps.clock.nowIso();
-  t.deps.db
-    .prepare(
-      `INSERT INTO projects (id, account_id, name, start_date, duration_days, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    )
-    .run(id, accountId, name, startDate, durationDays, nowIso, nowIso);
-
-  const range = projectRange({ startDate, durationDays });
-  return { id, name, startDate, durationDays, firstDate: range.firstDate, lastDate: range.lastDate };
-}
-
 async function storePhoto(t: TestApp, accountId: string): Promise<{ id: string; width: number; height: number }> {
   const bytes = await sharp({
     create: { width: 640, height: 480, channels: 3, background: { r: 40, g: 90, b: 140 } },
@@ -171,11 +146,6 @@ export async function seedSnapshot(
   accountId: string,
   options: SeedSnapshotOptions,
 ): Promise<SnapshotDto> {
-  const project = t.deps.db
-    .prepare('SELECT id FROM projects WHERE account_id = ?')
-    .get(accountId) as { id: string } | undefined;
-  if (!project) throw new Error('seedSnapshot: the account has no project; call seedProject first');
-
   const photo = options.photo ? await storePhoto(t, accountId) : null;
   const id = t.deps.ids.ulid();
   const nowIso = t.deps.clock.nowIso();
@@ -193,14 +163,14 @@ export async function seedSnapshot(
   t.deps.db
     .prepare(
       `INSERT INTO snapshots
-         (id, project_id, snapshot_date, weight_kg, pull_ups, push_ups,
+         (id, account_id, snapshot_date, weight_kg, pull_ups, push_ups,
           pistol_squats_left, pistol_squats_right, run_1km_seconds, notes_markdown,
           photo_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
-      project.id,
+      accountId,
       options.date,
       values.weightKg,
       values.pullUps,

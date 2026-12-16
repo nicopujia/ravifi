@@ -38,7 +38,7 @@ export default function LandingRoute(): ReactElement {
           <p>
             A timeline, side-by-side comparisons, and charts are what you look at afterwards. It is
             meant for entries made now and then rather than every day. There are no streaks, no
-            missing-day warnings, and no daily reminders.
+            missing-day warnings, and no reminders.
           </p>
           <nav aria-label="Account">
             <ul className={styles.accountLinks}>
@@ -81,7 +81,7 @@ export default function LandingRoute(): ReactElement {
           <ul className={styles.list}>
             <li>
               <span className={styles.term}>Timeline.</span> Every snapshot, newest first, each
-              labeled with its project day and its calendar date.
+              labeled with its date.
             </li>
             <li>
               <span className={styles.term}>Comparison.</span> Two snapshots side by side, with the
@@ -89,20 +89,9 @@ export default function LandingRoute(): ReactElement {
             </li>
             <li>
               <span className={styles.term}>Charts.</span> One chart per measurement, drawn against
-              the project day.
+              the calendar.
             </li>
           </ul>
-        </div>
-      </section>
-
-      <section className={styles.section} aria-labelledby="landing-project">
-        <h2 id="landing-project">Projects and day numbers</h2>
-        <div className={styles.text}>
-          <p>
-            A project is a name, a start date, and a duration in whole days. The start date is Day 1,
-            so every snapshot carries its position in the project — Day 237 of 1000 — beside its
-            calendar date. An account has one project at a time.
-          </p>
         </div>
       </section>
 
@@ -111,8 +100,7 @@ export default function LandingRoute(): ReactElement {
         <div className={styles.text}>
           <p>
             A new profile is private. You can make yours public, which gives it a link anyone can
-            open; that link exposes your photos, measurements, notes, and project progress. Making it
-            private again takes effect immediately.
+            open; that link exposes your photos, measurements, and notes. Making it private again takes effect immediately.
           </p>
           <p>
             There is no user directory, no profile search, and no feed. A public profile is shareable
@@ -121,15 +109,12 @@ export default function LandingRoute(): ReactElement {
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="landing-reminders">
-        <h2 id="landing-reminders">Reminders</h2>
+      <section className={styles.section} aria-labelledby="landing-install">
+        <h2 id="landing-install">Installing</h2>
         <div className={styles.text}>
           <p>
-            Ravifi can remind you once every 50 project days, and that is the only reminder it sends.
-            Reminders arrive as notifications from the installed app, so they need Ravifi installed
-            and notification permission granted. Installing is optional — the site works in an
-            ordinary browser tab. <Link to="/docs/install">Installing Ravifi</Link> has the steps for
-            each platform.
+            Installing is optional. The site works in an ordinary browser tab, and{' '}
+            <Link to="/docs/install">Installing Ravifi</Link> has the steps for each platform.
           </p>
         </div>
       </section>
@@ -138,13 +123,13 @@ export default function LandingRoute(): ReactElement {
         <h2 id="landing-data">Your data</h2>
         <div className={styles.text}>
           <p>
-            Your project, snapshots, notes, and photos are stored on the server, which is where they
+            Your snapshots, notes, and photos are stored on the server, which is where they
             are read from; the browser holds no separate copy. You can export the lot as a ZIP archive
             holding a CSV file and your photos, and import that archive back. The format is written
             down at <Link to="/docs/csv-format">CSV and ZIP format</Link>.
           </p>
           <p>
-            Deleting your account removes it, your project, your snapshots, your notes, and your photos
+            Deleting your account removes it, your snapshots, your notes, and your photos
             from the live service.{' '}
             <Link to="/docs/data-retention">Backups and deletion</Link> explains how long deleted data
             can remain in disaster-recovery backups.

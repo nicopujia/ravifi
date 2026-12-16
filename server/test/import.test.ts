@@ -9,7 +9,6 @@ import yauzl from 'yauzl';
 import {
   V1_COLUMN_NAMES,
   photoPathForDate,
-  serializeProjectRow,
   serializeSnapshotRow,
   type ConflictPolicy,
   type CsvSnapshotRow,
@@ -23,7 +22,6 @@ import {
   fixtureJpeg,
   fixtureZip,
   seedAccount,
-  seedProject,
   seedSnapshot,
   signedInHeaders,
   type SeededAccount,
@@ -43,20 +41,11 @@ function col(index: number): string {
   return name;
 }
 
-const WEIGHT = col(6);
-const PULL_UPS = col(7);
-const PHOTO_FILE = col(13);
+const WEIGHT = col(3);
+const PULL_UPS = col(4);
+const PHOTO_FILE = col(10);
 
-type Record14 = Record<string, string>;
-
-function projectRow(
-  name: string,
-  startDate: DateString,
-  durationDays: number,
-  overrides: Record14 = {},
-): Record14 {
-  return { ...serializeProjectRow({ projectName: name, startDate, durationDays }), ...overrides };
-}
+type CsvRecord = Record<string, string>;
 
 const BLANK_SNAPSHOT: Omit<CsvSnapshotRow, 'date'> = {
   weightKg: null,
@@ -72,8 +61,8 @@ const BLANK_SNAPSHOT: Omit<CsvSnapshotRow, 'date'> = {
 function snapshotRow(
   date: DateString,
   values: Partial<Omit<CsvSnapshotRow, 'date'>> = {},
-  overrides: Record14 = {},
-): Record14 {
+  overrides: CsvRecord = {},
+): CsvRecord {
   return { ...serializeSnapshotRow({ date, ...BLANK_SNAPSHOT, ...values }), ...overrides };
 }
 
@@ -86,7 +75,7 @@ function quote(value: string): string {
  * be exercised with a reordered header, a missing column, or LF line endings.
  */
 function buildCsv(
-  records: Record14[],
+  records: CsvRecord[],
   options: { header?: string[]; eol?: string; blankLineAfter?: number } = {},
 ): string {
   const header = options.header ?? [...V1_COLUMN_NAMES];
@@ -173,8 +162,7 @@ async function importFile(
 function snapshotsOf(t: TestApp, accountId: string): Record<string, unknown>[] {
   return t.deps.db
     .prepare(
-      `SELECT s.* FROM snapshots s JOIN projects p ON p.id = s.project_id
-        WHERE p.account_id = ? ORDER BY s.snapshot_date ASC`,
+      `SELECT * FROM snapshots WHERE account_id = ? ORDER BY snapshot_date ASC`,
     )
     .all(accountId) as Record<string, unknown>[];
 }
@@ -235,13 +223,12 @@ describe('import', () => {
       const account = await seedAccount(t);
       const csv = buildCsv(
         [
-          projectRow('Imported', '2025-01-01', 100),
           snapshotRow('2025-01-02', { pullUps: 4 }),
           snapshotRow('2025-01-03', {}, { [WEIGHT]: 'heavy' }),
           snapshotRow('2025-01-04', { notesMarkdown: 'line one\nline two' }),
           snapshotRow('2025-01-05'),
         ],
-        // A blank physical line after the project row is ignored but still occupies line 3.
+        // A blank physical line after the first row is ignored but still occupies line 3.
         { blankLineAfter: 0 },
       );
 
@@ -250,12 +237,6 @@ describe('import', () => {
       const body = response.json() as { stagingId: string; expiresAt: string; preview: ImportPreview };
 
       expect(body.preview.kind).toBe('csv');
-      expect(body.preview.source).toEqual({
-        projectName: 'Imported',
-        startDate: '2025-01-01',
-        endDate: '2025-04-10',
-        durationDays: 100,
-      });
       expect(body.preview.counts).toEqual({
         totalRows: 4,
         validRows: 3,
@@ -265,35 +246,18 @@ describe('import', () => {
         photosPresent: 0,
         photosMissing: 3,
       });
-      // Header is line 1, project row line 2, blank line 3, first snapshot line 4.
+      // Header is line 1, first snapshot line 2, blank line 3, second snapshot line 4.
       expect(body.preview.invalidRows).toEqual([
-        { rowNumber: 5, issues: [{ field: 'weightKg', code: 'weight_invalid_format' }] },
+        { rowNumber: 4, issues: [{ field: 'weightKg', code: 'weight_invalid_format' }] },
       ]);
       // The staged row is confirmable for thirty minutes.
       expect(body.expiresAt).toBe('2025-06-15T10:30:00.000Z');
       expect(body.stagingId).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
     });
 
-    it('lists project changes against the active project and keeps them out of a fresh account', async () => {
-      const account = await seedAccount(t);
-      await seedProject(t, account.id, { name: 'Old', startDate: '2025-01-01', durationDays: 100 });
-      const csv = buildCsv([projectRow('New', '2025-01-05', 100)]);
-
-      const preview = (await postPreview(t, account, csv)).json() as { preview: ImportPreview };
-      expect(preview.preview.projectChanges).toEqual([
-        { field: 'name', from: 'Old', to: 'New' },
-        { field: 'startDate', from: '2025-01-01', to: '2025-01-05' },
-      ]);
-
-      const fresh = await seedAccount(t);
-      const freshPreview = (await postPreview(t, fresh, csv)).json() as { preview: ImportPreview };
-      expect(freshPreview.preview.projectChanges).toEqual([]);
-    });
-
     it('invalidates every row of a duplicated date, with no file-order winner', async () => {
       const account = await seedAccount(t);
       const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
         snapshotRow('2025-01-02', { pullUps: 1 }),
         snapshotRow('2025-01-03', { pullUps: 2 }),
         snapshotRow('2025-01-02', { pullUps: 3 }),
@@ -302,36 +266,22 @@ describe('import', () => {
       const body = (await postPreview(t, account, csv)).json() as { preview: ImportPreview };
       expect(body.preview.counts.validRows).toBe(1);
       expect(body.preview.counts.invalidRows).toBe(2);
-      expect(body.preview.invalidRows.map((row) => row.rowNumber)).toEqual([3, 5]);
+      expect(body.preview.invalidRows.map((row) => row.rowNumber)).toEqual([2, 4]);
       for (const row of body.preview.invalidRows) {
         expect(row.issues).toEqual([{ field: 'date', code: 'snapshot_date_duplicated' }]);
       }
     });
 
-    it('rejects a snapshot date outside the imported project range', async () => {
-      const account = await seedAccount(t);
-      const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 10),
-        snapshotRow('2025-02-01'),
-      ]);
-
-      const body = (await postPreview(t, account, csv)).json() as { preview: ImportPreview };
-      expect(body.preview.invalidRows).toEqual([
-        { rowNumber: 3, issues: [{ field: 'date', code: 'date_outside_project' }] },
-      ]);
-    });
-
     it('rejects a non-blank photo_file in a bare CSV, because there is no payload to resolve', async () => {
       const account = await seedAccount(t);
       const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
         snapshotRow('2025-01-02', {}, { [PHOTO_FILE]: photoPathForDate('2025-01-02') }),
       ]);
 
       const body = (await postPreview(t, account, csv)).json() as { preview: ImportPreview };
       expect(body.preview.counts.validRows).toBe(0);
       expect(body.preview.invalidRows).toEqual([
-        { rowNumber: 3, issues: [{ field: 'photoFile', code: 'photo_not_supported_in_csv' }] },
+        { rowNumber: 2, issues: [{ field: 'photoFile', code: 'photo_not_supported_in_csv' }] },
       ]);
     });
 
@@ -340,7 +290,6 @@ describe('import', () => {
       const reordered = [...V1_COLUMN_NAMES].reverse();
       const csv = buildCsv(
         [
-          { ...projectRow('Imported', '2025-01-01', 100), extra: 'ignored' },
           { ...snapshotRow('2025-01-02', { pullUps: 7 }), extra: 'ignored' },
         ],
         { header: [...reordered, 'extra'], eol: '\n' },
@@ -354,7 +303,7 @@ describe('import', () => {
     it('rejects the file, and stages nothing, when a required header is missing', async () => {
       const account = await seedAccount(t);
       const header = [...V1_COLUMN_NAMES].filter((name) => name !== PULL_UPS);
-      const csv = buildCsv([projectRow('Imported', '2025-01-01', 100)], { header });
+      const csv = buildCsv([snapshotRow('2025-01-02')], { header });
 
       const response = await postPreview(t, account, csv);
       expect(response.statusCode).toBe(422);
@@ -365,32 +314,6 @@ describe('import', () => {
 
       const staged = t.deps.db.prepare('SELECT COUNT(*) AS n FROM import_stagings').get() as { n: number };
       expect(staged.n).toBe(0);
-    });
-
-    it('rejects a missing, duplicated or invalid project row as a file-level error', async () => {
-      const account = await seedAccount(t);
-      const reasons: string[] = [];
-      for (const records of [
-        [snapshotRow('2025-01-02')],
-        [projectRow('A', '2025-01-01', 100), projectRow('B', '2025-01-01', 100)],
-        [projectRow('', '2025-01-01', 100)],
-        // A positive whole-number duration whose last day leaves the representable calendar. It
-        // satisfies every rule `functional/07` § Project-row validation states and is still an
-        // invalid project row, so it must be reported as one — never as a 500.
-        [projectRow('A', '2025-01-01', 99_999_999)],
-        [projectRow('A', '9999-12-31', 2)],
-      ]) {
-        const response = await postPreview(t, account, buildCsv(records));
-        expect(response.statusCode).toBe(422);
-        reasons.push((response.json().error as { details: { reason: string } }).details.reason);
-      }
-      expect(reasons).toEqual([
-        'project_row_missing',
-        'project_row_duplicated',
-        'project_row_invalid',
-        'project_row_invalid',
-        'project_row_invalid',
-      ]);
     });
 
     it('rejects a ZIP with no root snapshots.csv, and an empty upload', async () => {
@@ -411,7 +334,7 @@ describe('import', () => {
     it('sniffs the payload by magic bytes rather than trusting the declared content type', async () => {
       const account = await seedAccount(t);
       const zip = await fixtureZip([
-        { name: 'snapshots.csv', data: buildCsv([projectRow('Imported', '2025-01-01', 100)]) },
+        { name: 'snapshots.csv', data: buildCsv([snapshotRow('2025-01-02')]) },
       ]);
 
       // The client claims text/csv; the bytes say ZIP, and the bytes win.
@@ -426,7 +349,6 @@ describe('import', () => {
       try {
         const account = await seedAccount(small);
         const csv = buildCsv([
-          projectRow('Imported', '2025-01-01', 100),
           ...Array.from({ length: 40 }, (_, index) =>
             snapshotRow(`2025-01-${String(index + 2).padStart(2, '0')}`),
           ),
@@ -443,11 +365,82 @@ describe('import', () => {
     });
   });
 
+  describe('files exported before projects were removed', () => {
+    /** The header those versions wrote: three project columns after `record_type`. */
+    const OLD_HEADER = [
+      ...V1_COLUMN_NAMES.slice(0, 2),
+      'project_name',
+      'project_start_date',
+      'project_duration_days',
+      ...V1_COLUMN_NAMES.slice(2),
+    ];
+    const OLD_PROJECT_ROW: CsvRecord = {
+      format_version: '1',
+      record_type: 'project',
+      project_name: 'Ravifi 100',
+      project_start_date: '2025-01-01',
+      project_duration_days: '100',
+    };
+
+    it('imports their snapshots and ignores the project row and columns', async () => {
+      const account = await seedAccount(t);
+      const csv = buildCsv(
+        [
+          OLD_PROJECT_ROW,
+          snapshotRow('2025-01-02', { weightKg: '82.4', pullUps: 0 }),
+          // Past the last day of that project, which no longer limits anything.
+          snapshotRow('2026-08-24', { photoFile: photoPathForDate('2026-08-24') }),
+        ],
+        { header: OLD_HEADER },
+      );
+      const zip = await fixtureZip([
+        { name: 'snapshots.csv', data: csv },
+        { name: photoPathForDate('2026-08-24'), data: await fixtureJpeg(64, 48) },
+      ]);
+
+      const outcome = await importFile(t, account, zip, 'skip', {
+        filename: 'ravifi.zip',
+        contentType: 'application/zip',
+      });
+
+      expect(outcome.preview.counts).toEqual({
+        totalRows: 2,
+        validRows: 2,
+        invalidRows: 0,
+        newDates: 2,
+        conflicts: 0,
+        photosPresent: 1,
+        photosMissing: 1,
+      });
+      expect(outcome.body.result).toEqual({
+        imported: 2,
+        replaced: 0,
+        conflictSkipped: 0,
+        invalidSkipped: 0,
+      });
+      const rows = snapshotsOf(t, account.id);
+      expect(rows.map((row) => row.snapshot_date)).toEqual(['2025-01-02', '2026-08-24']);
+      expect(rows[0]).toMatchObject({ weight_kg: '82.4', pull_ups: 0, photo_id: null });
+      expect(rows[1]?.photo_id).not.toBeNull();
+    });
+
+    it('still addresses an invalid row by its physical line, past the project row', async () => {
+      const account = await seedAccount(t);
+      const csv = buildCsv([OLD_PROJECT_ROW, snapshotRow('2025-01-02', {}, { [WEIGHT]: 'heavy' })], {
+        header: OLD_HEADER,
+      });
+
+      const body = (await postPreview(t, account, csv)).json() as { preview: ImportPreview };
+      expect(body.preview.invalidRows).toEqual([
+        { rowNumber: 3, issues: [{ field: 'weightKg', code: 'weight_invalid_format' }] },
+      ]);
+    });
+  });
+
   describe('photo references in a ZIP', () => {
     it('rejects a parent-directory reference, a missing entry and an undecodable image', async () => {
       const account = await seedAccount(t);
       const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
         snapshotRow('2025-01-02', {}, { [PHOTO_FILE]: '../escape.jpg' }),
         snapshotRow('2025-01-03', {}, { [PHOTO_FILE]: 'photos/absent.jpg' }),
         snapshotRow('2025-01-04', {}, { [PHOTO_FILE]: 'photos/broken.jpg' }),
@@ -463,9 +456,9 @@ describe('import', () => {
         .json() as { preview: ImportPreview };
 
       expect(body.preview.invalidRows).toEqual([
-        { rowNumber: 3, issues: [{ field: 'photoFile', code: 'photo_path_unsafe' }] },
-        { rowNumber: 4, issues: [{ field: 'photoFile', code: 'photo_entry_missing' }] },
-        { rowNumber: 5, issues: [{ field: 'photoFile', code: 'photo_undecodable' }] },
+        { rowNumber: 2, issues: [{ field: 'photoFile', code: 'photo_path_unsafe' }] },
+        { rowNumber: 3, issues: [{ field: 'photoFile', code: 'photo_entry_missing' }] },
+        { rowNumber: 4, issues: [{ field: 'photoFile', code: 'photo_undecodable' }] },
       ]);
       expect(body.preview.counts).toMatchObject({ validRows: 1, photosPresent: 1, photosMissing: 0 });
     });
@@ -475,7 +468,6 @@ describe('import', () => {
     it('imports the valid rows and skips the invalid ones', async () => {
       const account = await seedAccount(t);
       const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
         snapshotRow('2025-01-02', { pullUps: 4 }),
         snapshotRow('2025-01-03', {}, { [WEIGHT]: 'heavy' }),
         snapshotRow('2025-01-04', { weightKg: '82.4', runSeconds: 270 }),
@@ -483,19 +475,12 @@ describe('import', () => {
 
       const outcome = await importFile(t, account, csv, 'skip');
       expect(outcome.status).toBe(200);
-      expect(outcome.body.result).toMatchObject({
+      expect(outcome.body.result).toEqual({
         imported: 2,
         replaced: 0,
         conflictSkipped: 0,
         invalidSkipped: 1,
       });
-      expect(outcome.body.result?.project).toMatchObject({
-        name: 'Imported',
-        startDate: '2025-01-01',
-        durationDays: 100,
-        lastDate: '2025-04-10',
-      });
-
       const rows = snapshotsOf(t, account.id);
       expect(rows.map((row) => row.snapshot_date)).toEqual(['2025-01-02', '2025-01-04']);
       expect(rows[1]).toMatchObject({ weight_kg: '82.4', run_1km_seconds: 270 });
@@ -503,34 +488,13 @@ describe('import', () => {
       expect(rows[0]?.weight_kg).toBeNull();
     });
 
-    it('creates the project for an account that has none, through the same endpoints', async () => {
-      const account = await seedAccount(t);
-      expect(t.deps.repos.projects.findByAccountId(account.id)).toBeUndefined();
-
-      const outcome = await importFile(
-        t,
-        account,
-        buildCsv([projectRow('From file', '2025-02-01', 50), snapshotRow('2025-02-02')]),
-        'skip',
-      );
-
-      expect(outcome.status).toBe(200);
-      expect(t.deps.repos.projects.findByAccountId(account.id)).toMatchObject({
-        name: 'From file',
-        startDate: '2025-02-01',
-        durationDays: 50,
-      });
-    });
-
     it('leaves conflicting snapshots alone under skip and replaces them in full under replace', async () => {
       const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
         snapshotRow('2025-01-10', { pullUps: 9 }),
         snapshotRow('2025-01-11', { pullUps: 1 }),
       ]);
 
       const skipper = await seedAccount(t);
-      await seedProject(t, skipper.id, { startDate: '2025-01-01', durationDays: 100 });
       await seedSnapshot(t, skipper.id, { date: '2025-01-10', pullUps: 3, notesMarkdown: 'mine' });
 
       const skipped = await importFile(t, skipper, csv, 'skip');
@@ -540,7 +504,6 @@ describe('import', () => {
       expect(skippedRows[0]).toMatchObject({ pull_ups: 3, notes_markdown: 'mine' });
 
       const replacer = await seedAccount(t);
-      await seedProject(t, replacer.id, { startDate: '2025-01-01', durationDays: 100 });
       await seedSnapshot(t, replacer.id, { date: '2025-01-10', pullUps: 3, notesMarkdown: 'mine' });
 
       const replaced = await importFile(t, replacer, csv, 'replace');
@@ -553,7 +516,6 @@ describe('import', () => {
 
     it('removes the live photo when a replacing row carries a blank photo_file', async () => {
       const account = await seedAccount(t);
-      await seedProject(t, account.id, { startDate: '2025-01-01', durationDays: 100 });
       const existing = await seedSnapshot(t, account.id, { date: '2025-01-10', photo: true });
       const photoId = existing.photo?.id ?? '';
       expect(await exists(photoPath(t.deps.config, photoId))).toBe(true);
@@ -561,7 +523,7 @@ describe('import', () => {
       const outcome = await importFile(
         t,
         account,
-        buildCsv([projectRow('Imported', '2025-01-01', 100), snapshotRow('2025-01-10', { pullUps: 2 })]),
+        buildCsv([snapshotRow('2025-01-10', { pullUps: 2 })]),
         'replace',
       );
 
@@ -573,31 +535,9 @@ describe('import', () => {
       expect(await exists(photoPath(t.deps.config, photoId))).toBe(false);
     });
 
-    it('recomputes the reminder schedule, because imported metadata moves the milestones', async () => {
-      const account = await seedAccount(t);
-      const subscription = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-        endpoint: 'https://push.example.test/send/installation-import',
-        keys: { p256dh: 'p256dh-test-key', auth: 'auth-test-key' },
-        timeZone: 'Europe/Madrid',
-      });
-      expect(t.deps.repos.reminderSchedule.listBySubscription(subscription.id)).toEqual([]);
-
-      const outcome = await importFile(
-        t,
-        account,
-        buildCsv([projectRow('Imported', '2025-07-01', 100), snapshotRow('2025-07-02')]),
-        'skip',
-      );
-      expect(outcome.status).toBe(200);
-
-      const scheduled = t.deps.repos.reminderSchedule.listBySubscription(subscription.id);
-      expect(scheduled.map((row) => row.milestoneDay)).toEqual([50, 100]);
-      expect(scheduled.map((row) => row.targetDate)).toEqual(['2025-08-19', '2025-10-08']);
-    });
-
     it('answers 409 import_staging_expired for an unknown, expired or already consumed staging', async () => {
       const account = await seedAccount(t);
-      const csv = buildCsv([projectRow('Imported', '2025-01-01', 100), snapshotRow('2025-01-02')]);
+      const csv = buildCsv([snapshotRow('2025-01-02')]);
 
       const unknown = await postConfirm(t, account, '01JJJJJJJJJJJJJJJJJJJJJJJJ', 'skip');
       expect(unknown.statusCode).toBe(409);
@@ -619,77 +559,42 @@ describe('import', () => {
       const owner = await seedAccount(t);
       const stranger = await seedAccount(t);
       const staged = (
-        await postPreview(t, owner, buildCsv([projectRow('Imported', '2025-01-01', 100)]))
+        await postPreview(t, owner, buildCsv([snapshotRow('2025-01-02')]))
       ).json() as { stagingId: string };
 
       const response = await postConfirm(t, stranger, staged.stagingId, 'skip');
       expect(response.statusCode).toBe(409);
     });
 
-    it('re-runs validation at confirm time rather than trusting the stored preview', async () => {
+    it('re-runs the conflict check at confirm time rather than trusting the stored preview', async () => {
       const account = await seedAccount(t);
-      await seedProject(t, account.id, { startDate: '2025-01-01', durationDays: 100 });
-      const csv = buildCsv([
-        projectRow('Imported', '2025-01-01', 30),
-        snapshotRow('2025-01-05', { pullUps: 1 }),
-      ]);
+      const csv = buildCsv([snapshotRow('2025-01-05', { pullUps: 1 }), snapshotRow('2025-01-06')]);
 
       const staged = (await postPreview(t, account, csv)).json() as {
         stagingId: string;
         preview: ImportPreview;
       };
-      expect(staged.preview.blocking).toEqual([]);
+      expect(staged.preview.counts).toMatchObject({ newDates: 2, conflicts: 0 });
 
-      // The project gains a snapshot outside the imported range AFTER the preview was taken.
-      await seedSnapshot(t, account.id, { date: '2025-03-01' });
+      // The journal gains a snapshot on an imported date AFTER the preview was taken.
+      await seedSnapshot(t, account.id, { date: '2025-01-05', pullUps: 8 });
 
       const response = await postConfirm(t, account, staged.stagingId, 'skip');
-      expect(response.statusCode).toBe(409);
-      expect(response.json().error.code).toBe('import_range_conflict');
-      expect(response.json().error.details.blockingDates).toEqual(['2025-03-01']);
-      // The staging survives, so the user can choose the other policy without uploading again.
-      expect(t.deps.repos.importStagings.findActive(account.id, staged.stagingId, t.clock.nowIso()))
-        .toBeDefined();
-    });
-
-    it('reports the blocking dates per policy in the preview and at confirm', async () => {
-      const account = await seedAccount(t);
-      await seedProject(t, account.id, { startDate: '2025-01-01', durationDays: 100 });
-      await seedSnapshot(t, account.id, { date: '2025-01-05', pullUps: 1 });
-      await seedSnapshot(t, account.id, { date: '2025-03-20' });
-
-      const narrowing = buildCsv([
-        projectRow('Imported', '2025-01-01', 30),
-        snapshotRow('2025-01-05', { pullUps: 8 }),
-      ]);
-      const blocked = (await postPreview(t, account, narrowing)).json() as { preview: ImportPreview };
-
-      // `2025-01-05` is replaced or kept, but it is inside the imported range either way; only
-      // `2025-03-20` would survive outside it, so both policies are blocked by that one date.
-      expect(blocked.preview.blocking).toEqual([
-        { policy: 'skip', code: 'import_range_conflict', blockingDates: ['2025-03-20'] },
-        { policy: 'replace', code: 'import_range_conflict', blockingDates: ['2025-03-20'] },
-      ]);
-
-      const widening = buildCsv([
-        projectRow('Imported', '2025-01-01', 100),
-        snapshotRow('2025-01-05', { pullUps: 8 }),
-      ]);
-      const allowed = (await postPreview(t, account, widening)).json() as { preview: ImportPreview };
-      expect(allowed.preview.blocking).toEqual([]);
-    });
-
-    it('leaves the project completely untouched when the transaction fails', async () => {
-      const account = await seedAccount(t);
-      const project = await seedProject(t, account.id, {
-        name: 'Untouched',
-        startDate: '2025-01-01',
-        durationDays: 100,
+      expect(response.statusCode).toBe(200);
+      expect((response.json() as { result: ImportResult }).result).toEqual({
+        imported: 1,
+        replaced: 0,
+        conflictSkipped: 1,
+        invalidSkipped: 0,
       });
+      expect(snapshotsOf(t, account.id)[0]).toMatchObject({ pull_ups: 8 });
+    });
+
+    it('leaves the journal completely untouched when the transaction fails', async () => {
+      const account = await seedAccount(t);
       const existing = await seedSnapshot(t, account.id, { date: '2025-02-20', pullUps: 3 });
 
       const csv = buildCsv([
-        projectRow('Imported', '2025-02-01', 30),
         snapshotRow('2025-02-02', {}, { [PHOTO_FILE]: photoPathForDate('2025-02-02') }),
         snapshotRow('2025-02-03'),
       ]);
@@ -714,7 +619,6 @@ describe('import', () => {
       }
 
       expect(response.statusCode).toBe(500);
-      expect(t.deps.repos.projects.findByAccountId(account.id)).toEqual(project);
       const rows = snapshotsOf(t, account.id);
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ id: existing.id, pull_ups: 3 });
@@ -747,11 +651,6 @@ describe('import', () => {
       const t = await createTestApp();
       try {
         const owner = await seedAccount(t, { verified: true });
-        await seedProject(t, owner.id, {
-          name: 'Notes',
-          startDate: '2026-08-24',
-          durationDays: 1000,
-        });
         await seedSnapshot(t, owner.id, {
           date: '2026-08-24',
           photo: true,
@@ -808,11 +707,6 @@ describe('import', () => {
   describe('round trip', () => {
     it('restores an exported archive into a fresh account byte for byte', async () => {
       const source = await seedAccount(t, { username: 'origin' });
-      await seedProject(t, source.id, {
-        name: 'Ravifi 100',
-        startDate: '2025-01-01',
-        durationDays: 100,
-      });
       await seedSnapshot(t, source.id, {
         date: '2025-01-02',
         photo: true,
@@ -840,33 +734,20 @@ describe('import', () => {
       expect(outcome.status).toBe(200);
       expect(outcome.body.result).toMatchObject({ imported: 3, invalidSkipped: 0 });
 
-      const before = t.deps.repos.projects.findByAccountId(source.id);
-      const after = t.deps.repos.projects.findByAccountId(target.id);
-      expect(after).toMatchObject({
-        name: before?.name,
-        startDate: before?.startDate,
-        durationDays: before?.durationDays,
-        firstDate: before?.firstDate,
-        lastDate: before?.lastDate,
-      });
-
       // Ids and photo urls are per-account; everything the format carries must be identical.
-      const project = after ?? { id: '' };
-      const sourceProject = before ?? { id: '' };
       const strip = (snapshot: Record<string, unknown>): Record<string, unknown> => {
-        const { id: _id, project_id: _projectId, photo_id: photoId, created_at: _createdAt,
+        const { id: _id, account_id: _accountId, photo_id: photoId, created_at: _createdAt,
           updated_at: _updatedAt, ...rest } = snapshot;
         return { ...rest, hasPhoto: photoId !== null };
       };
       const sourceRows = snapshotsOf(t, source.id).map(strip);
       const targetRows = snapshotsOf(t, target.id).map(strip);
       expect(targetRows).toEqual(sourceRows);
-      expect(project.id).not.toBe(sourceProject.id);
 
       // The photo bytes survive the round trip: export copies stored bytes, and the importer's
       // re-processing of an already canonical JPEG is a fixed point.
-      const sourcePhotos = t.deps.repos.photos.findIdsForProject(sourceProject.id as string);
-      const targetPhotos = t.deps.repos.photos.findIdsForProject(project.id as string);
+      const sourcePhotos = t.deps.repos.photos.listIdsByAccount(source.id);
+      const targetPhotos = t.deps.repos.photos.listIdsByAccount(target.id);
       expect(targetPhotos).toHaveLength(sourcePhotos.length);
       for (let index = 0; index < sourcePhotos.length; index += 1) {
         const original = await readFile(photoPath(t.deps.config, sourcePhotos[index] ?? ''));

@@ -4,41 +4,24 @@ import * as S from './index.js';
 describe('barrel smoke', () => {
   it('exposes every contract symbol', () => {
     const required = [
-      'MILESTONE_INTERVAL_DAYS','isValidDateString','parseDateString','formatDateString','toEpochDay',
-      'fromEpochDay','addDays','compareDates','projectRange','projectDay','dateForProjectDay',
-      'isWithinProject','milestoneDays','snapshotsOutsideRange',
+      'isValidDateString','parseDateString','formatDateString','toEpochDay',
+      'fromEpochDay','addDays','compareDates',
       'weightKg','reps','runTime','isCanonicalWeight','addDecimal','subtractDecimal','compareDecimal',
       'formatSignedDecimal','formatSignedInteger','formatSignedDuration','formatWeightWithUnit','formatRunTime',
       'CONFLICT_POLICIES','QUERY_KEYS','CLIENT_HEADER','CLIENT_HEADER_VALUE','SESSION_COOKIE',
-      'snapshotInputSchema','projectInputSchema','registrationSchema','signInSchema','passwordSchema',
+      'snapshotInputSchema','registrationSchema','signInSchema','passwordSchema',
       'usernameSchema','emailSchema','passwordResetRequestSchema','passwordResetConfirmSchema',
-      'emailVerificationSchema','accountDeletionSchema','pushSubscriptionInputSchema',
-      'pushSubscriptionPatchSchema','importConfirmSchema','normalizeUsername','normalizeEmail',
+      'emailVerificationSchema','accountDeletionSchema','importConfirmSchema','normalizeUsername','normalizeEmail',
       'RESERVED_USERNAMES','USERNAME_PATTERN','issuesFromZodError',
       'sortNewestFirst','sortOldestFirst','orderComparisonSides','computeDeltas','buildChartSeries',
-      'FORMAT_VERSION','V1_COLUMNS','V1_COLUMN_NAMES','serializeProjectRow','serializeSnapshotRow',
-      'parseProjectRow','parseSnapshotRow','detectRecordType','photoPathForDate','resolveHeaders',
+      'FORMAT_VERSION','V1_COLUMNS','V1_COLUMN_NAMES','serializeSnapshotRow',
+      'parseSnapshotRow','detectRecordType','photoPathForDate','resolveHeaders',
     ] as const;
     const missing = required.filter((name) => !(name in S));
     expect(missing).toEqual([]);
   });
 
-  it('applies the project-calendar rule of functional/01 to the owner project', () => {
-    // `functional/01` § Project calendar fixes the rule "last date = start + duration - 1".
-    // Its illustrative bullet says Day 1000 is `2029-05-20`, which is one day off that rule;
-    // the rule is normative, so Day 1000 of a 1000-day project starting 2026-08-24 is 2029-05-19.
-    const project = { startDate: '2026-08-24', durationDays: 1000 };
-    expect(S.projectRange(project)).toEqual({ firstDate: '2026-08-24', lastDate: '2029-05-19' });
-    expect(S.dateForProjectDay(1000, project)).toBe('2029-05-19');
-    expect(S.projectDay('2029-05-19', project)).toBe(1000);
-    // 20 milestones, including Days 100, 500 and 1000 (`functional/05` § Schedule).
-    const milestones = S.milestoneDays(1000);
-    expect(milestones).toHaveLength(20);
-    expect(milestones).toEqual(expect.arrayContaining([100, 500, 1000]));
-  });
-
   it('keeps chart, delta and validation vocabularies in step', () => {
-    const project = { startDate: '2026-08-24', durationDays: 1000 };
     const base = {
       photo: null,
       updatedAt: '2026-08-24T00:00:00.000Z',
@@ -59,11 +42,11 @@ describe('barrel smoke', () => {
       { metric: 'runSeconds', label: '1 km time', magnitude: '-0:12', sign: '-', direction: 'faster' },
     ]);
 
-    const charts = S.buildChartSeries([later, earlier], project);
+    const charts = S.buildChartSeries([later, earlier]);
     expect(charts.map((chart) => chart.id)).toEqual([
       'weight', 'pull-ups', 'push-ups', 'pistol-squats', 'run-1km',
     ]);
-    expect(charts.every((chart) => chart.xDomain[0] === 1 && chart.xDomain[1] === 1000)).toBe(true);
+    expect(charts[0]?.xDomain).toEqual([S.toEpochDay(earlier.date), S.toEpochDay(later.date)]);
     // A tested zero is a real point; a blank metric produces none.
     expect(charts[1]?.series[0]?.points.map((point) => point.value)).toEqual([0, 3]);
     expect(charts[2]?.series[0]?.points).toEqual([]);

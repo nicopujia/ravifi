@@ -24,7 +24,7 @@ import {
   CHART_FALLBACK_WIDTH,
   buildLinePath,
   chartHeight,
-  chooseXTicks,
+  chooseDateTicks,
   chooseYTicks,
   clamp,
   computeYDomain,
@@ -32,8 +32,10 @@ import {
   separateLabelRows,
   hasPoints,
   makeYScale,
+  markerRadius,
   roundTo,
   scaleLinear,
+  type DateTickUnit,
   type PlotBox,
 } from './geometry';
 import styles from './LineChart.module.css';
@@ -48,13 +50,12 @@ export interface LineChartSeries {
 
 export interface LineChartProps {
   series: LineChartSeries[];
-  /** Day 1 through the project duration. Never fitted to the data. */
+  /** The first through the last day on the axis, as days since 1970-01-01. */
   xDomain: [number, number];
-  xLabel: string;
+  /** The text of one horizontal tick. */
+  xFormat(epochDay: number, unit: DateTickUnit): string;
   yLabel: string;
   yFormat(value: number): string;
-  /** The text of the first horizontal tick, which names the axis: `Day 1`. */
-  xStartLabel: string;
   /** Reverses the vertical scale so a lower value reads higher (run times). */
   invertY?: boolean;
   emptyMessage: string;
@@ -62,8 +63,7 @@ export interface LineChartProps {
   caption: string;
 }
 
-/** Marker radius, ring and stroke widths, in pixels. */
-const MARKER_RADIUS = 4;
+/** Ring and stroke widths and the halo radius, in pixels. */
 const RING_WIDTH = 2;
 const LINE_WIDTH = 2;
 const HALO_RADIUS = 9;
@@ -76,7 +76,6 @@ interface PlottedPoint {
   marker: 'circle' | 'square';
   cx: number;
   cy: number;
-  x: number;
   date: string;
   valueLabel: string;
   /** Identical to the tooltip text, joined into one sentence. */
@@ -88,10 +87,9 @@ export function LineChart(props: LineChartProps): React.ReactElement {
   const {
     series,
     xDomain,
-    xLabel,
+    xFormat,
     yLabel,
     yFormat,
-    xStartLabel,
     invertY = false,
     emptyMessage,
     caption,
@@ -160,7 +158,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     const plot: PlotBox = (() => {
       const left = clamp(widestTick + fontSize * 0.8, 0, width * 0.45);
       const right =
-        width - (series.length > 1 ? clamp(seriesLabelWidth * 0.55, 0, width * 0.2) : MARKER_RADIUS);
+        width - (series.length > 1 ? clamp(seriesLabelWidth * 0.55, 0, width * 0.2) : RING_WIDTH * 2);
       const top = Math.round(lineHeight * 0.7);
       const bottom = height - Math.round(lineHeight * 1.5);
       return {
@@ -176,8 +174,19 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     const xScale = scaleLinear(xDomain[0], xDomain[1], plot.left, plot.right);
     const yScale = makeYScale(yDomain.min, yDomain.max, plot.top, plot.bottom, invertY);
 
-    const xTickTarget = clamp(Math.floor(plot.width / (fontSize * 4.5)), 2, 6);
-    const xTicks = chooseXTicks(xDomain, Math.max(3, xTickTarget));
+    const { ticks, unit } = chooseDateTicks(
+      xDomain,
+      clamp(Math.floor(plot.width / (fontSize * 6.5)), 3, 6),
+    );
+    // A label is centered under its tick unless that would push it past an edge of the chart.
+    const xTicks = ticks.map((tick) => {
+      const label = xFormat(tick, unit);
+      const half = estimateTextWidth(label, fontSize) / 2;
+      return { tick, label, x: clamp(xScale(tick), half, width - half) };
+    });
+
+    const longest = Math.max(...series.map((entry) => entry.points.length));
+    const radius = markerRadius(plot.width, longest);
 
     const flat: PlottedPoint[] = [];
     const paths = series.map((entry, seriesIndex) => {
@@ -197,11 +206,10 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           marker: entry.marker,
           cx: coordinate.cx,
           cy: coordinate.cy,
-          x: point.x,
           date: point.date,
           valueLabel: point.valueLabel,
-          accessibleName: `${prefix}${xLabel} ${point.x}, ${point.date}, ${point.valueLabel}`,
-          tooltipLines: [`${prefix}${point.valueLabel}`, `${xLabel} ${point.x}, ${point.date}`],
+          accessibleName: `${prefix}${point.date}, ${point.valueLabel}`,
+          tooltipLines: [`${prefix}${point.valueLabel}`, point.date],
         });
       });
 
@@ -242,13 +250,13 @@ export function LineChart(props: LineChartProps): React.ReactElement {
       yTickLabels,
       plot,
       xTicks,
-      xScale,
       yScale,
+      radius,
       paths: labeledPaths,
       flat,
       lineHeight,
     };
-  }, [series, xDomain, xLabel, yFormat, invertY, width, height, fontSize]);
+  }, [series, xDomain, xFormat, yFormat, invertY, width, height, fontSize]);
 
   const pointCount = model === null ? 0 : model.flat.length;
 
@@ -304,7 +312,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
     );
   }
 
-  const { plot, yTicks, yTickLabels, xTicks, xScale, yScale, paths, flat, lineHeight } = model;
+  const { plot, yTicks, yTickLabels, xTicks, yScale, radius, paths, flat, lineHeight } = model;
   const inspectedIndex = hoverIndex ?? focusedIndex;
   const inspected = inspectedIndex === null ? undefined : flat[inspectedIndex];
   const rovingIndex = Math.min(activeIndex, Math.max(0, pointCount - 1));
@@ -365,14 +373,14 @@ export function LineChart(props: LineChartProps): React.ReactElement {
               {yTickLabels[index]}
             </text>
           ))}
-          {xTicks.map((tick, index) => (
+          {xTicks.map(({ tick, label, x }) => (
             <text
               key={`xlabel-${tick}`}
-              x={roundTo(xScale(tick))}
+              x={roundTo(x)}
               y={roundTo(plot.bottom + fontSize * 1.45)}
-              textAnchor={index === 0 ? 'start' : index === xTicks.length - 1 ? 'end' : 'middle'}
+              textAnchor="middle"
             >
-              {index === 0 ? xStartLabel : tick}
+              {label}
             </text>
           ))}
         </g>
@@ -441,7 +449,7 @@ export function LineChart(props: LineChartProps): React.ReactElement {
                 strokeWidth={LINE_WIDTH}
               />
             ) : null}
-            <Marker shape={point.marker} cx={point.cx} cy={point.cy} />
+            <Marker shape={point.marker} cx={point.cx} cy={point.cy} radius={radius} />
           </g>
         ))}
 
@@ -464,7 +472,6 @@ export function LineChart(props: LineChartProps): React.ReactElement {
           <thead>
             <tr>
               {series.length > 1 ? <th scope="col">Series</th> : null}
-              <th scope="col">{xLabel}</th>
               <th scope="col">Date</th>
               <th scope="col">{yLabel}</th>
             </tr>
@@ -473,7 +480,6 @@ export function LineChart(props: LineChartProps): React.ReactElement {
             {flat.map((point) => (
               <tr key={`row-${point.key}`}>
                 {series.length > 1 ? <td>{point.seriesLabel}</td> : null}
-                <td>{point.x}</td>
                 <td>{point.date}</td>
                 <td>{point.valueLabel}</td>
               </tr>
@@ -486,24 +492,31 @@ export function LineChart(props: LineChartProps): React.ReactElement {
 }
 
 /** A dot or a square, ringed in page color so overlapping points never merge into a blob. */
-function Marker(props: { shape: 'circle' | 'square'; cx: number; cy: number }): React.ReactElement {
-  const { shape, cx, cy } = props;
+function Marker(props: {
+  shape: 'circle' | 'square';
+  cx: number;
+  cy: number;
+  radius: number;
+}): React.ReactElement {
+  const { shape, cx, cy, radius } = props;
+  // The ring is drawn over the marker's edge, so a small marker needs a thinner one.
+  const ring = Math.min(RING_WIDTH, radius / 2);
   return shape === 'square' ? (
     <rect
       className={styles.marker}
-      x={roundTo(cx - MARKER_RADIUS)}
-      y={roundTo(cy - MARKER_RADIUS)}
-      width={MARKER_RADIUS * 2}
-      height={MARKER_RADIUS * 2}
-      strokeWidth={RING_WIDTH}
+      x={roundTo(cx - radius)}
+      y={roundTo(cy - radius)}
+      width={radius * 2}
+      height={radius * 2}
+      strokeWidth={ring}
     />
   ) : (
     <circle
       className={styles.marker}
       cx={roundTo(cx)}
       cy={roundTo(cy)}
-      r={MARKER_RADIUS}
-      strokeWidth={RING_WIDTH}
+      r={radius}
+      strokeWidth={ring}
     />
   );
 }
@@ -526,7 +539,7 @@ export function SeriesKey(props: {
           strokeWidth={LINE_WIDTH}
           strokeDasharray={props.dash === 'dashed' ? DASH_PATTERN : undefined}
         />
-        <Marker shape={props.marker} cx={16} cy={6} />
+        <Marker shape={props.marker} cx={16} cy={6} radius={4} />
       </g>
     </svg>
   );

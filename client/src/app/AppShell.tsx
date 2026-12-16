@@ -4,7 +4,7 @@
  * There are exactly three, and which one a route uses is decided in the route table
  * (`routes/index.tsx`), never by the route itself:
  *
- * - {@link PlainShell} — landing, docs, the auth flow and project setup. Header, content, footer.
+ * - {@link PlainShell} — landing, docs and the auth flow. Header, content, footer.
  * - {@link AppShell} — the signed-in app: the same header plus the primary navigation, which is a
  *   bottom bar on a phone and part of the header from --bp-md, so photographs get the full width
  *   of a wide screen. The destinations and their order are fixed
@@ -29,7 +29,6 @@ import {
   TimelineIcon,
   cx,
 } from '../ui';
-import { usePushTimeZoneReport } from '../lib/push';
 import { OfflineBanner } from './OfflineBanner';
 import { RouteFallback } from './RouteFallback';
 import styles from './AppShell.module.css';
@@ -186,12 +185,6 @@ const APP_DESTINATIONS: Destination[] = [
 ];
 
 export function AppShell(): ReactElement {
-  // Every signed-in route renders inside this frame, so this is where "on every app start" is
-  // honest: an installation that moved time zone reports the new one whichever screen the PWA
-  // opens on, not only when its owner happens to visit /settings/reminders
-  // (`functional/05` § Delivery time and local time, `architecture/09` § Installation identity).
-  usePushTimeZoneReport();
-
   return (
     <div className={styles.shell}>
       <SkipLink />

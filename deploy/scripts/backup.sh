@@ -27,8 +27,8 @@ else
 fi
 
 echo "==> config"
-# The environment file carries the VAPID private key; losing it silently breaks every
-# existing push subscription, so it is part of the backup set.
+# The environment file carries settings and secrets that exist nowhere else, so it is part of the
+# backup set.
 tar -czf "$BACKUPS/config/config-$DATE.tar.gz" -C "$ROOT" env -C "$ROOT/current" deploy 2>/dev/null || \
   tar -czf "$BACKUPS/config/config-$DATE.tar.gz" -C "$ROOT" env
 

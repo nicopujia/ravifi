@@ -50,7 +50,7 @@ function createParser(): ReturnType<typeof parse> {
 }
 
 /**
- * Stage 2. Reads the whole CSV — bounded by the project duration, hundreds of rows at owner
+ * Stage 2. Reads the whole CSV — hundreds of rows at owner
  * scale — and returns the header row plus the data rows, each with its physical line number.
  */
 export async function decodeCsv(stream: Readable): Promise<DecodeResult> {

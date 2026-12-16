@@ -17,9 +17,8 @@
  * No Fastify type appears here (`architecture/05-server-runtime.md` § Layering rules).
  */
 
-import { isWithinProject, type ProjectDto, type SnapshotDto, type SnapshotInput } from '@ravifi/shared';
+import type { SnapshotDto, SnapshotInput } from '@ravifi/shared';
 import { DomainError } from '../lib/errors.js';
-import { requireActiveProject } from './project.js';
 import type { PhotoRecord } from '../repositories/index.js';
 import type { Deps, ProcessedImage } from '../types.js';
 
@@ -47,22 +46,13 @@ export interface SnapshotService {
 export function createSnapshotService(deps: Deps): SnapshotService {
   const { media, repos, withTransaction } = deps;
 
-  /** `functional/03` § Date behavior: dates outside the inclusive project range are rejected. */
-  function assertWithinProject(date: string, project: ProjectDto): void {
-    if (isWithinProject(date, project)) return;
-    throw new DomainError('validation_failed', {
-      message: 'That date is outside the active project.',
-      fields: { date: 'date_outside_project' },
-    });
-  }
-
   /**
    * `functional/03` § Date behavior: the server never merges or overwrites implicitly, so an
    * occupied date is a conflict that names its occupant. `movingId` is the snapshot being saved,
    * which is allowed to keep its own date.
    */
-  function assertDateFree(projectId: string, date: string, movingId: string | null): void {
-    const occupant = repos.snapshots.findByDate(projectId, date);
+  function assertDateFree(accountId: string, date: string, movingId: string | null): void {
+    const occupant = repos.snapshots.findByDate(accountId, date);
     if (!occupant || occupant.id === movingId) return;
     throw new DomainError('snapshot_date_conflict', {
       details: { snapshotId: occupant.id, date: occupant.date },
@@ -132,8 +122,7 @@ export function createSnapshotService(deps: Deps): SnapshotService {
 
   return {
     list(accountId) {
-      const project = requireActiveProject(deps, accountId);
-      return repos.snapshots.listByProject(project.id);
+      return repos.snapshots.listByAccount(accountId);
     },
 
     get(accountId, snapshotId) {
@@ -141,19 +130,17 @@ export function createSnapshotService(deps: Deps): SnapshotService {
     },
 
     async create(accountId, input, photo) {
-      const project = requireActiveProject(deps, accountId);
-      assertWithinProject(input.date, project);
       if (photo === undefined) throw new DomainError('photo_required');
       // Cheap pre-check so an obviously conflicting save does not pay for image processing; the
       // check that actually decides runs inside the transaction below.
-      assertDateFree(project.id, input.date, null);
+      assertDateFree(accountId, input.date, null);
 
       const staged = await stagePhoto(photo);
       try {
         return withTransaction(() => {
-          assertDateFree(project.id, input.date, null);
+          assertDateFree(accountId, input.date, null);
           const photoId = insertPhotoRow(accountId, staged);
-          return repos.snapshots.create(project.id, { ...input, photoId });
+          return repos.snapshots.create(accountId, { ...input, photoId });
         });
       } catch (error) {
         await discard(staged);
@@ -162,23 +149,21 @@ export function createSnapshotService(deps: Deps): SnapshotService {
     },
 
     async update(accountId, snapshotId, input, photo) {
-      const project = requireActiveProject(deps, accountId);
       const existing = requireSnapshot(accountId, snapshotId);
-      assertWithinProject(input.date, project);
       // `functional/03` § Viewing, editing, and deleting: an interactive edit of a photo-less
       // imported snapshot cannot be saved until the user adds a photo.
       if (photo === undefined && existing.photo === null) throw new DomainError('photo_required');
-      assertDateFree(project.id, input.date, snapshotId);
+      assertDateFree(accountId, input.date, snapshotId);
 
       const staged = photo === undefined ? null : await stagePhoto(photo);
       let unreferenced: string[] = [];
       let snapshot: SnapshotDto;
       try {
         snapshot = withTransaction(() => {
-          assertDateFree(project.id, input.date, snapshotId);
+          assertDateFree(accountId, input.date, snapshotId);
           const previousPhotoId = existing.photo?.id ?? null;
           const photoId = staged === null ? previousPhotoId : insertPhotoRow(accountId, staged);
-          const updated = repos.snapshots.update(project.id, snapshotId, { ...input, photoId });
+          const updated = repos.snapshots.update(accountId, snapshotId, { ...input, photoId });
           if (!updated) throw new DomainError('not_found');
           if (staged !== null && previousPhotoId !== photoId) {
             unreferenced = collectUnreferenced(accountId, [previousPhotoId]);
@@ -195,12 +180,11 @@ export function createSnapshotService(deps: Deps): SnapshotService {
     },
 
     async remove(accountId, snapshotId) {
-      const project = requireActiveProject(deps, accountId);
       const existing = requireSnapshot(accountId, snapshotId);
 
       let unreferenced: string[] = [];
       withTransaction(() => {
-        if (!repos.snapshots.deleteById(project.id, snapshotId)) {
+        if (!repos.snapshots.deleteById(accountId, snapshotId)) {
           throw new DomainError('not_found');
         }
         unreferenced = collectUnreferenced(accountId, [existing.photo?.id ?? null]);

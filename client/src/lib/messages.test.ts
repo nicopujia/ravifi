@@ -33,7 +33,6 @@ const FIELD_ISSUE_CODES: Record<FieldIssueCode, true> = {
   run_not_positive: true,
   run_too_large: true,
   date_invalid_format: true,
-  date_outside_project: true,
 };
 
 /** The stable codes the shared zod schemas emit as issue messages. */
@@ -41,9 +40,6 @@ const VALIDATION_CODES = [
   'date_invalid_format',
   'notes_invalid',
   'notes_too_long',
-  'project_name_required',
-  'project_name_too_long',
-  'duration_invalid',
   'username_invalid',
   'username_reserved',
   'username_confirmation_required',
@@ -53,11 +49,6 @@ const VALIDATION_CODES = [
   'password_too_short',
   'password_too_long',
   'token_required',
-  'time_zone_invalid',
-  'push_key_invalid',
-  'endpoint_invalid',
-  'endpoint_too_long',
-  'enabled_invalid',
   'staging_id_required',
   'conflict_policy_invalid',
 ] as const;
@@ -68,18 +59,12 @@ const CSV_CODES = [
   'headers_duplicated',
   'format_version_unsupported',
   'record_type_unknown',
-  'project_columns_not_blank',
-  'snapshot_columns_not_blank',
-  'project_name_required',
-  'project_start_date_invalid',
-  'project_duration_invalid',
   'snapshot_date_invalid',
 ] as const;
 
 /** The codes the import pipeline adds on top of the row codecs. */
 const IMPORT_CODES = [
   'snapshot_date_duplicated',
-  'date_outside_project',
   'photo_not_supported_in_csv',
   'photo_path_unsafe',
   'photo_entry_missing',
@@ -90,9 +75,6 @@ const IMPORT_CODES = [
   'zip_missing_snapshots_csv',
   'csv_empty',
   'csv_unreadable',
-  'project_row_missing',
-  'project_row_duplicated',
-  'project_row_invalid',
 ] as const;
 
 function expectSentence(text: string): void {
@@ -196,34 +178,6 @@ describe('messageForApiError', () => {
     expect(message).toContain('snapshots.csv');
   });
 
-  it('separates "one project per account" from a real range conflict', () => {
-    // `POST /api/project` reuses `project_range_conflict` with an empty `blockingDates` for the
-    // "this account already has a project" 409 (`architecture/04` § Project). That is not a range
-    // problem, and telling someone that snapshots block a range they never asked to change is
-    // false: `functional/02` § Editing the active project reserves that rejection for existing
-    // snapshots outside a proposed range.
-    const existing = messageForApiError(
-      new ApiError({
-        status: 409,
-        code: 'project_range_conflict',
-        message: 'x',
-        details: { blockingDates: [] },
-      }),
-    );
-    expect(existing).toContain('already has an active project');
-    expect(existing.toLowerCase()).not.toContain('snapshot');
-
-    const conflict = messageForApiError(
-      new ApiError({
-        status: 409,
-        code: 'project_range_conflict',
-        message: 'x',
-        details: { blockingDates: ['2026-01-05'] },
-      }),
-    );
-    expect(conflict.toLowerCase()).toContain('snapshots');
-  });
-
   it('describes a network failure as unreachable, never as a rejection or a save', () => {
     const message = messageForApiError(new NetworkError());
     expect(message).toContain('cannot reach the server');
@@ -258,6 +212,6 @@ describe('API_ERROR_CODES', () => {
   it('is the whole union', () => {
     const codes: ApiErrorCode[] = [...API_ERROR_CODES];
     expect(new Set(codes).size).toBe(codes.length);
-    expect(codes).toContain('no_active_project');
+    expect(codes).toContain('import_staging_expired');
   });
 });

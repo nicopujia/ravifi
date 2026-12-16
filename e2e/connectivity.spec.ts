@@ -12,7 +12,6 @@
 import {
   expect,
   test,
-  createProject,
   fixturePhotoPath,
   registerAndVerify,
   uniqueUser,
@@ -32,7 +31,6 @@ test.describe('connectivity', () => {
     test('offline shows a text banner and does not claim a save succeeded', async ({ page }) => {
       const account = uniqueUser('offline');
       await registerAndVerify(page, account);
-      await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
 
       await page.goto('/snapshots/new');
       await page
@@ -96,7 +94,6 @@ test.describe('connectivity', () => {
   }) => {
     const account = uniqueUser('nonet');
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
 
     await page.goto('/snapshots/new');
     await page.getByLabel('Snapshot date').fill('2026-05-05');

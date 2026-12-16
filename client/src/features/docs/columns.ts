@@ -6,14 +6,9 @@
  * file — is what makes it impossible for the published format to drift from the codec that reads
  * and writes the files (`functional/07-import-export.md` § Public format documentation,
  * `architecture/06-client-architecture.md` § Documentation pages).
- *
- * The one subtlety is where the "Blank" cells come from. A `ColumnDescriptor.requirement` is the
- * requirement **for the record type the column applies to**; blankness on the other record type is
- * carried by `appliesTo`. Printing `requirement` verbatim would publish a table in which no column
- * is ever blank, which is not the format.
  */
 
-import { V1_COLUMNS, type ColumnDescriptor, type CsvRecordType } from '@ravifi/shared';
+import { V1_COLUMNS, type ColumnDescriptor } from '@ravifi/shared';
 
 /** The comment `docs/csv-format.md` reserves for the generated table. */
 export const COLUMN_TABLE_MARKER = '<!-- COLUMN_TABLE -->';
@@ -23,26 +18,12 @@ function cell(text: string): string {
   return text.replace(/\|/g, '\\|');
 }
 
-/**
- * What one column requires of one kind of row.
- *
- * A column that does not apply to this record type is blank on it, whatever its requirement says
- * for the record type it does apply to.
- */
-export function requirementFor(column: ColumnDescriptor, record: CsvRecordType): string {
-  if (column.appliesTo !== 'both' && column.appliesTo !== record) return 'Blank';
-  if (column.requirement === 'required') return 'Required';
-  if (column.requirement === 'optional') return 'Optional';
-  return 'Blank';
-}
-
-/** The requirement matrix: one row per column, in export order. */
+/** The requirement table: one row per column, in export order. */
 export function columnTableMarkdown(columns: readonly ColumnDescriptor[] = V1_COLUMNS): string {
-  const lines = ['| Column | Project row | Snapshot row |', '| --- | --- | --- |'];
+  const lines = ['| Column | Requirement |', '| --- | --- |'];
   for (const column of columns) {
-    lines.push(
-      `| \`${cell(column.name)}\` | ${requirementFor(column, 'project')} | ${requirementFor(column, 'snapshot')} |`,
-    );
+    const requirement = column.requirement === 'required' ? 'Required' : 'Optional';
+    lines.push(`| \`${cell(column.name)}\` | ${requirement} |`);
   }
   return lines.join('\n');
 }
@@ -57,10 +38,10 @@ export function columnDetailMarkdown(columns: readonly ColumnDescriptor[] = V1_C
     .join('\n');
 }
 
-/** The whole generated block: a lead-in sentence, the matrix, then the per-column detail. */
+/** The whole generated block: a lead-in sentence, the table, then the per-column detail. */
 export function columnSectionMarkdown(columns: readonly ColumnDescriptor[] = V1_COLUMNS): string {
   return [
-    `Every file carries all ${String(columns.length)} columns, matched by header name rather than by position. A cell reading **Blank** means the column must be empty on that kind of row.`,
+    `Every file carries all ${String(columns.length)} columns, matched by header name rather than by position. An **Optional** column must be present too, but its cells may be empty.`,
     '',
     columnTableMarkdown(columns),
     '',

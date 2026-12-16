@@ -72,10 +72,8 @@ export interface PhotosRepository {
    * expressible without an unscoped row read.
    */
   findOwnerAccountId(photoId: string): string | undefined;
-  /** True when a snapshot of the account's project still references the photo. */
+  /** True when a snapshot of the account still references the photo. */
   isReferencedByAccount(accountId: string, photoId: string): boolean;
-  /** Photo ids referenced by the project's snapshots, oldest snapshot date first. */
-  findIdsForProject(projectId: string): string[];
   /** Every photo the account owns, referenced or not; the account-deletion unlink list. */
   listIdsByAccount(accountId: string): string[];
   /**
@@ -124,23 +122,11 @@ export function createPhotosRepository(
     isReferencedByAccount(accountId, photoId) {
       const row = prepare<{ found: number }>(
         `SELECT 1 AS found
-           FROM snapshots s
-           JOIN projects p ON p.id = s.project_id
-          WHERE s.photo_id = ? AND p.account_id = ?
+           FROM snapshots
+          WHERE photo_id = ? AND account_id = ?
           LIMIT 1`,
       ).get(photoId, accountId);
       return row !== undefined;
-    },
-
-    findIdsForProject(projectId) {
-      return prepare<{ photo_id: string }>(
-        `SELECT photo_id
-           FROM snapshots
-          WHERE project_id = ? AND photo_id IS NOT NULL
-          ORDER BY snapshot_date ASC`,
-      )
-        .all(projectId)
-        .map((row) => row.photo_id);
     },
 
     listIdsByAccount(accountId) {

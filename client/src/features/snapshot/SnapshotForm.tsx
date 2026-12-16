@@ -29,10 +29,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import {
   isValidDateString,
-  isWithinProject,
   parseSnapshotFormValues,
-  type DateString,
-  type ProjectDto,
   type SnapshotDto,
   type SnapshotFormValues,
   type SnapshotInput,
@@ -50,12 +47,7 @@ import {
 import { ApiError, api } from '../../lib/api';
 import { useConnectivity } from '../../lib/connectivity';
 import { useDirtyGuard } from '../../lib/dirty-guard';
-import {
-  formatCalendarDate,
-  formatCalendarDateLong,
-  projectDayLabel,
-  projectDayShort,
-} from '../../lib/format';
+import { formatCalendarDateLong } from '../../lib/format';
 import { messageForApiError, messageForFieldCode } from '../../lib/messages';
 import { releaseSelectedPhoto, type SelectedPhoto } from '../../lib/photo';
 import { useInvalidateProgress } from '../../lib/queries';
@@ -65,7 +57,6 @@ import {
   conflictingSnapshot,
   formValuesForNewSnapshot,
   formValuesForSnapshot,
-  initialSnapshotDate,
   todayLocalDate,
   valuesEqual,
   type FieldKey,
@@ -87,19 +78,12 @@ const HINTS = {
 const NOTES_MAX_LENGTH = 20000;
 
 export interface SnapshotFormProps {
-  project: ProjectDto;
   /** The whole cached list: it is what decides whether a date is already taken. */
   snapshots: SnapshotDto[];
   /** The snapshot being edited, or `null` when this is a new one. */
   existing: SnapshotDto | null;
   /** The part of the form this view was opened for, from the detail view's owner actions. */
   focus?: 'photo' | 'date' | null;
-  /**
-   * The date a new snapshot opens on when something other than the clock chose it — today's date
-   * otherwise. A milestone reminder's deep link is the one caller (`functional/05`
-   * § Snapshot-independent ritual).
-   */
-  initialDate?: DateString | null;
 }
 
 interface Exit {
@@ -108,11 +92,9 @@ interface Exit {
 }
 
 export function SnapshotForm({
-  project,
   snapshots,
   existing,
   focus = null,
-  initialDate = null,
 }: SnapshotFormProps): ReactElement {
   const navigate = useNavigate();
   const invalidateProgress = useInvalidateProgress();
@@ -123,7 +105,7 @@ export function SnapshotForm({
 
   const [pristine] = useState<SnapshotFormValues>(() =>
     existing === null
-      ? formValuesForNewSnapshot(initialSnapshotDate(project, initialDate ?? todayLocalDate()))
+      ? formValuesForNewSnapshot(todayLocalDate())
       : formValuesForSnapshot(existing),
   );
   const [values, setValues] = useState<SnapshotFormValues>(pristine);
@@ -183,11 +165,8 @@ export function SnapshotForm({
   const validate = useCallback((): { input: SnapshotInput | null; errors: Record<string, string> } => {
     const parsed = parseSnapshotFormValues(values);
     if (!parsed.ok) return { input: null, errors: { ...parsed.fields } };
-    if (!isWithinProject(parsed.value.date, project)) {
-      return { input: null, errors: { date: 'date_outside_project' } };
-    }
     return { input: parsed.value, errors: {} };
-  }, [values, project]);
+  }, [values]);
 
   function fieldError(key: string): string | undefined {
     const code = fieldErrors[key];
@@ -272,14 +251,12 @@ export function SnapshotForm({
   /* -- copy ---------------------------------------------------------------------------------- */
 
   const dateLabel = isValidDateString(values.date)
-    ? `${projectDayShort(values.date, project)}, ${formatCalendarDateLong(values.date)}`
+    ? formatCalendarDateLong(values.date)
     : 'this snapshot';
 
   const dateHint = isValidDateString(values.date)
-    ? isWithinProject(values.date, project)
-      ? `${projectDayLabel(values.date, project)} · ${formatCalendarDateLong(values.date)}`
-      : `Your project runs from ${formatCalendarDate(project.firstDate)} to ${formatCalendarDate(project.lastDate)}.`
-    : `Choose a date between ${formatCalendarDate(project.firstDate)} and ${formatCalendarDate(project.lastDate)}.`;
+    ? formatCalendarDateLong(values.date)
+    : 'The day the photo was taken.';
 
   const cancelTarget = existing === null ? '/timeline' : `/snapshots/${existing.date}`;
   const showSubmitError =
@@ -345,8 +322,6 @@ export function SnapshotForm({
             onChange={(next) => {
               setValue('date', next);
             }}
-            min={project.firstDate}
-            max={project.lastDate}
             hint={dateHint}
             error={fieldError('date')}
             disabled={save.isPending}
@@ -369,9 +344,9 @@ export function SnapshotForm({
               }
             >
               <p>
-                {projectDayShort(conflictDate, project)}, {formatCalendarDateLong(conflictDate)}{' '}
-                already has an entry. Ravifi never merges or overwrites two entries, so either open
-                that snapshot and edit it, or choose a free date here.
+                {formatCalendarDateLong(conflictDate)} already has an entry. Ravifi never merges or
+                overwrites two entries, so either open that snapshot and edit it, or choose a free
+                date here.
               </p>
             </Banner>
           )}

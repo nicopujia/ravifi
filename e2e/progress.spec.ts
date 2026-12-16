@@ -8,23 +8,19 @@
 import {
   expect,
   test,
-  createProject,
   createSnapshot,
   registerAndVerify,
   uniqueUser,
 } from './helpers';
 
-/** The two seeded snapshots, against a project starting 2026-01-01. */
+/** The two seeded snapshots, 151 days apart. */
 const EARLIER = { date: '2026-01-01', weight: '66.4', pullUps: '6', runTime: '5:10' };
 const LATER = { date: '2026-06-01', weight: '70.2', pullUps: '11', runTime: '4:30' };
-/** 2026-06-01 is the 152nd day of a project that started on 2026-01-01. */
-const LATER_DAY = 152;
 
 test.describe('the progress views', () => {
   test.beforeEach(async ({ page }) => {
     const account = uniqueUser('views');
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
     await createSnapshot(page, EARLIER);
     await createSnapshot(page, LATER);
   });
@@ -66,6 +62,7 @@ test.describe('the progress views', () => {
 
     // Deltas are later minus earlier, signed in the text itself (functional/04 § Deltas).
     const changes = page.getByRole('region', { name: 'Change' });
+    await expect(changes).toContainText('151 days apart');
     await expect(changes).toContainText('+3.8 kg');
     await expect(changes).toContainText('+5');
     await expect(changes).toContainText('-0:40');
@@ -104,10 +101,10 @@ test.describe('the progress views', () => {
     const weightTable = weightChart.locator('table');
     await expect(weightTable).toContainText('66.4 kg');
     await expect(weightTable).toContainText('70.2 kg');
-    await expect(weightTable).toContainText(String(LATER_DAY));
+    await expect(weightTable).toContainText('Jun 1, 2026');
 
     // Points are focusable in DOM order and arrow keys move between them, with the accessible
-    // name of the focused point naming its project day, its date and its value.
+    // name of the focused point naming its date and its value.
     const points = weightChart.getByRole('img');
     await expect(points).toHaveCount(2);
 
@@ -115,14 +112,14 @@ test.describe('the progress views', () => {
     await first.focus();
     await expect(first).toBeFocused();
     const before = await first.getAttribute('aria-label');
-    expect(before).toMatch(/^Project day 1, .*66\.4 kg$/);
+    expect(before).toMatch(/^Jan 1, 2026, 66\.4 kg$/);
 
     await page.keyboard.press('ArrowRight');
     const second = points.nth(1);
     await expect(second).toBeFocused();
     const after = await second.getAttribute('aria-label');
     expect(after).not.toBe(before);
-    expect(after).toMatch(new RegExp(`^Project day ${LATER_DAY}, .*70\\.2 kg$`));
+    expect(after).toMatch(/^Jun 1, 2026, 70\.2 kg$/);
 
     // The traversal is bounded at both ends, and ArrowLeft comes back.
     await page.keyboard.press('ArrowRight');
@@ -137,8 +134,6 @@ test.describe('the progress views', () => {
     await runPoints.first().focus();
     await page.keyboard.press('End');
     await expect(runPoints.nth(1)).toBeFocused();
-    expect(await runPoints.nth(1).getAttribute('aria-label')).toMatch(
-      new RegExp(`^Project day ${LATER_DAY}, .*4:30$`),
-    );
+    expect(await runPoints.nth(1).getAttribute('aria-label')).toMatch(/^Jun 1, 2026, 4:30$/);
   });
 });

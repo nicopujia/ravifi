@@ -20,9 +20,7 @@ describe('api constants', () => {
 
   it('exposes the query keys used by the client cache', () => {
     expect(QUERY_KEYS.session).toEqual(['session']);
-    expect(QUERY_KEYS.project).toEqual(['project']);
     expect(QUERY_KEYS.snapshots).toEqual(['snapshots']);
-    expect(QUERY_KEYS.pushSubscriptions).toEqual(['pushSubscriptions']);
     expect(QUERY_KEYS.publicProfile('ravi')).toEqual(['publicProfile', 'ravi']);
   });
 
@@ -43,13 +41,10 @@ describe('api constants', () => {
       email_unverified: 403,
       forbidden: 403,
       not_found: 404,
-      no_active_project: 404,
       username_taken: 409,
       email_taken: 409,
       snapshot_date_conflict: 409,
-      project_range_conflict: 409,
       photo_required: 409,
-      import_range_conflict: 409,
       import_staging_expired: 409,
       payload_too_large: 413,
       photo_unprocessable: 422,

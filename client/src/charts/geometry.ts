@@ -10,9 +10,11 @@
  * independent pixel and text keeps its real size at every container width.
  */
 
+import { formatDateString, fromEpochDay, parseDateString, toEpochDay } from '@ravifi/shared';
+
 /** One plotted observation, exactly as {@link LineChartSeries} carries it. */
 export interface ChartPointInput {
-  /** Project day. */
+  /** Calendar day, as a count of days since 1970-01-01. */
   x: number;
   /** Raw metric value in the chart's own unit. */
   y: number;
@@ -183,18 +185,15 @@ const EPSILON = 1e-9;
 /**
  * Rounds a rough step up to a readable one: 1, 2, 5 or 10 times a power of ten.
  *
- * `allowHalfSteps` adds the 2.5 multiple, which the horizontal axis wants
- * (a 1..1000 project reads best at 250-day ticks) and the vertical axis must
- * not have: a 2.5 step on a whole-repetition chart would print a tick labelled
- * as a repetition count nobody performed.
+ * There is no 2.5 multiple: a 2.5 step on a whole-repetition chart would print a tick labelled as a
+ * repetition count nobody performed.
  */
-export function niceStep(rough: number, allowHalfSteps = false): number {
+export function niceStep(rough: number): number {
   if (!Number.isFinite(rough) || rough <= 0) return 1;
   const exponent = Math.floor(Math.log10(rough));
   const magnitude = 10 ** exponent;
   const normalised = rough / magnitude;
-  const candidates = allowHalfSteps ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10];
-  for (const candidate of candidates) {
+  for (const candidate of [1, 2, 5, 10]) {
     if (normalised <= candidate + EPSILON) return candidate * magnitude;
   }
   return 10 * magnitude;
@@ -208,7 +207,7 @@ export function chooseYTicks(domain: YDomain, target = 4): number[] {
   if (domain.singleValue !== null) return [domain.singleValue];
   const span = domain.max - domain.min;
   if (span <= 0) return [domain.min];
-  const step = niceStep(span / Math.max(1, target), false);
+  const step = niceStep(span / Math.max(1, target));
   const ticks: number[] = [];
   const first = Math.ceil(domain.min / step - EPSILON) * step;
   for (let value = first; value <= domain.max + EPSILON; value += step) {
@@ -217,28 +216,73 @@ export function chooseYTicks(domain: YDomain, target = 4): number[] {
   return ticks.length > 0 ? ticks : [domain.min, domain.max];
 }
 
-/**
- * Horizontal ticks over the **whole** project: both ends of the domain are
- * always labelled (Day 1 and the last day of the project), with round interior
- * days between them. Interior ticks that would collide with an end label are
- * dropped rather than overlapped.
- *
- * Steps are whole days, because a project day is a counting number.
- */
-export function chooseXTicks(domain: readonly [number, number], target = 5): number[] {
-  const [min, max] = domain;
-  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [min];
+/** What a horizontal tick stands for, which decides how it is written. */
+export type DateTickUnit = 'year' | 'month' | 'day';
 
-  const step = Math.max(1, Math.round(niceStep((max - min) / Math.max(1, target - 1), true)));
-  const interior: number[] = [];
-  const first = Math.ceil(min / step - EPSILON) * step;
-  for (let value = first; value <= max + EPSILON; value += step) {
-    const keepsClearOfEnds =
-      value - min > step * 0.35 && max - value > step * 0.35 && value > min && value < max;
-    if (keepsClearOfEnds) interior.push(value);
+export interface DateTicks {
+  /** Epoch days, ascending, all inside the domain. */
+  ticks: number[];
+  unit: DateTickUnit;
+}
+
+/** The steps a short axis is divided into, in days. */
+const DAY_STEPS = [1, 2, 4, 7, 14, 28];
+/** The steps a longer axis is divided into, in months. Past a year they keep doubling. */
+const MONTH_STEPS = [1, 2, 3, 6, 12];
+
+/** The last month a `YYYY-MM-DD` date can name, counted from year 0. */
+const LAST_MONTH = 9999 * 12 + 11;
+
+/** The first day of every `step`-th month inside the domain, counted from January. */
+function monthTicks(min: number, max: number, step: number): number[] {
+  const start = parseDateString(fromEpochDay(min));
+  if (start === null) return [];
+  const ticks: number[] = [];
+  const firstWhole = start.year * 12 + start.month - (start.day === 1 ? 1 : 0);
+  for (let month = Math.ceil(firstWhole / step) * step; month <= LAST_MONTH; month += step) {
+    const day = toEpochDay(
+      formatDateString({ year: Math.floor(month / 12), month: (month % 12) + 1, day: 1 }),
+    );
+    if (day > max) break;
+    ticks.push(day);
+  }
+  return ticks;
+}
+
+/**
+ * Horizontal ticks over calendar days: the finest readable division that needs at most `maxTicks`
+ * labels. A long axis is divided where a reader expects it, on the first day of a month, a quarter
+ * or a year, so the ticks do not have to land on the ends of the domain.
+ */
+export function chooseDateTicks(domain: readonly [number, number], maxTicks = 5): DateTicks {
+  const [min, max] = domain;
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
+    return { ticks: [min], unit: 'day' };
+  }
+  // Every step is at most about twice the previous one, so an axis that needed four ticks or more
+  // still gets two from the next step.
+  const limit = Math.max(3, maxTicks);
+
+  for (const step of DAY_STEPS) {
+    if ((max - min) / step >= limit) continue;
+    const ticks: number[] = [];
+    for (let day = min; day <= max; day += step) ticks.push(day);
+    return { ticks, unit: 'day' };
   }
 
-  return [min, ...interior, max];
+  for (let index = 0; ; index += 1) {
+    const step = MONTH_STEPS[index] ?? 12 * 2 ** (index - MONTH_STEPS.length + 1);
+    const ticks = monthTicks(min, max, step);
+    if (ticks.length <= limit) return { ticks, unit: step >= 12 ? 'year' : 'month' };
+  }
+}
+
+/**
+ * How large a point is drawn. Markers shrink when the axis gives each point only a few pixels, so
+ * years of entries read as a line with points on it rather than as one thick band.
+ */
+export function markerRadius(plotWidth: number, pointCount: number): number {
+  return plotWidth / Math.max(1, pointCount) < 12 ? 2 : 4;
 }
 
 /* ------------------------------------------------------------------ *
@@ -249,7 +293,7 @@ export function chooseXTicks(domain: readonly [number, number], target = 5): num
  * The trend line: straight segments between **consecutive observed points**.
  *
  * Nothing is interpolated for the days in between and no segment is invented
- * for a gap, so a project with observations on day 3 and day 900 gets one long
+ * for a gap, so observations two years apart get one long
  * segment, which is exactly what was measured. A single point gets no line at
  * all — a lone observation is not a trend
  * (`functional/04-progress-views.md` § Automatic charts).

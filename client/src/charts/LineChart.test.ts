@@ -3,22 +3,24 @@
  *
  * These cover the arithmetic the eye cannot check by squinting at an SVG: the
  * reversed run-time scale, the fact that a gap in the observations is one
- * straight segment rather than an invented value, the sparse ticks of a
- * 1000-day project, and the two shapes of "nothing to draw".
+ * straight segment rather than an invented value, the sparse calendar
+ * ticks of a few weeks or many years, and the two shapes of "nothing to draw".
  */
 
 import { describe, expect, it } from 'vitest';
+import { fromEpochDay, toEpochDay } from '@ravifi/shared';
 import {
   CHART_MAX_HEIGHT,
   CHART_MIN_HEIGHT,
   buildLinePath,
   chartHeight,
-  chooseXTicks,
+  chooseDateTicks,
   chooseYTicks,
   computeYDomain,
   estimateTextWidth,
   hasPoints,
   makeYScale,
+  markerRadius,
   niceStep,
   roundTo,
   scaleLinear,
@@ -149,35 +151,65 @@ describe('chooseYTicks', () => {
   });
 });
 
-describe('chooseXTicks', () => {
-  it('labels both ends of a 1000 day project with sparse round days between', () => {
-    expect(chooseXTicks([1, 1000], 5)).toEqual([1, 250, 500, 750, 1000]);
+describe('chooseDateTicks', () => {
+  /** The ticks between two dates, written as dates. */
+  function between(from: string, to: string, maxTicks = 5): { unit: string; dates: string[] } {
+    const { ticks, unit } = chooseDateTicks([toEpochDay(from), toEpochDay(to)], maxTicks);
+    return { unit, dates: ticks.map((tick) => fromEpochDay(tick)) };
+  }
+
+  it('divides several years at the first of January', () => {
+    expect(between('2022-11-20', '2026-09-26')).toEqual({
+      unit: 'year',
+      dates: ['2023-01-01', '2024-01-01', '2025-01-01', '2026-01-01'],
+    });
   });
 
-  it('always spans the whole project, however narrow the observed slice', () => {
-    const ticks = chooseXTicks([1, 1000], 5);
-    expect(ticks[0]).toBe(1);
-    expect(ticks[ticks.length - 1]).toBe(1000);
+  it('divides a year and a half at round months', () => {
+    expect(between('2025-03-10', '2026-09-26')).toEqual({
+      unit: 'month',
+      dates: ['2025-07-01', '2026-01-01', '2026-07-01'],
+    });
   });
 
-  it('uses whole days for a short project and never repeats an end label', () => {
-    const ticks = chooseXTicks([1, 10], 5);
-    expect(ticks[0]).toBe(1);
-    expect(ticks[ticks.length - 1]).toBe(10);
-    for (const tick of ticks) expect(Number.isInteger(tick)).toBe(true);
-    expect(new Set(ticks).size).toBe(ticks.length);
-    expect([...ticks].sort((a, b) => a - b)).toEqual(ticks);
+  it('divides a few weeks in whole days from the first one', () => {
+    expect(between('2026-08-24', '2026-09-26')).toEqual({
+      unit: 'day',
+      dates: ['2026-08-24', '2026-08-31', '2026-09-07', '2026-09-14', '2026-09-21'],
+    });
   });
 
-  it('drops an interior tick that would collide with an end label', () => {
-    const ticks = chooseXTicks([1, 100], 5);
-    expect(ticks[0]).toBe(1);
-    expect(ticks[ticks.length - 1]).toBe(100);
-    expect(ticks).not.toContain(100 - 1);
+  it('labels both days of a two-day axis', () => {
+    expect(between('2026-12-31', '2027-01-01').dates).toEqual(['2026-12-31', '2027-01-01']);
   });
 
-  it('degrades to a single tick when the project has no span', () => {
-    expect(chooseXTicks([1, 1], 5)).toEqual([1]);
+  it('keeps every axis between two ticks and the limit, inside its domain', () => {
+    const min = toEpochDay('2023-02-17');
+    for (let span = 1; span < 40_000; span = Math.ceil(span * 1.07)) {
+      for (const limit of [3, 4, 5, 6]) {
+        const { ticks } = chooseDateTicks([min, min + span], limit);
+        expect(ticks.length, `${String(span)} days`).toBeGreaterThanOrEqual(2);
+        expect(ticks.length, `${String(span)} days`).toBeLessThanOrEqual(limit);
+        expect(ticks[0]).toBeGreaterThanOrEqual(min);
+        expect(ticks[ticks.length - 1]).toBeLessThanOrEqual(min + span);
+      }
+    }
+  });
+
+  it('survives the ends of the calendar', () => {
+    expect(between('0001-01-01', '9999-12-31').dates.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('degrades to a single tick when the axis has no span', () => {
+    expect(between('2026-08-24', '2026-08-24').dates).toEqual(['2026-08-24']);
+  });
+});
+
+describe('markerRadius', () => {
+  it('shrinks the markers only when each point has a few pixels', () => {
+    expect(markerRadius(300, 5)).toBe(4);
+    expect(markerRadius(300, 160)).toBe(2);
+    expect(markerRadius(300, 0)).toBe(4);
   });
 });
 
@@ -190,11 +222,6 @@ describe('niceStep', () => {
     expect(niceStep(249.75)).toBe(500);
   });
 
-  it('offers the half step only where fractional ticks are wanted', () => {
-    expect(niceStep(249.75, true)).toBe(250);
-    expect(niceStep(249.75, false)).toBe(500);
-  });
-
   it('never returns zero or a negative step', () => {
     expect(niceStep(0)).toBe(1);
     expect(niceStep(-4)).toBe(1);
@@ -204,7 +231,7 @@ describe('niceStep', () => {
 
 describe('buildLinePath', () => {
   it('joins consecutive observations directly, inventing nothing for the gap', () => {
-    // Day 3 and day 900 with nothing between them is one straight segment.
+    // Two observations years apart with nothing between them are one straight segment.
     const path = buildLinePath([
       { cx: 10, cy: 100 },
       { cx: 300, cy: 40 },

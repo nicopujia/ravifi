@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ImportPreview } from '@ravifi/shared';
 import type { SnapshotWriteInput } from '../src/repositories/index.js';
-import { createTestApp, seedAccount, seedProject, seedSnapshot, type TestApp } from './helpers/index.js';
+import { createTestApp, seedAccount, seedSnapshot, type TestApp } from './helpers/index.js';
 
 const cleanups: (() => Promise<void>)[] = [];
 
@@ -46,13 +46,6 @@ function blankSnapshot(overrides: Partial<SnapshotWriteInput> = {}): SnapshotWri
 function samplePreview(): ImportPreview {
   return {
     kind: 'csv',
-    source: {
-      projectName: 'Ravifi 100',
-      startDate: '2025-01-01',
-      endDate: '2025-04-10',
-      durationDays: 100,
-    },
-    projectChanges: [],
     counts: {
       totalRows: 3,
       validRows: 3,
@@ -62,7 +55,6 @@ function samplePreview(): ImportPreview {
       photosPresent: 0,
       photosMissing: 0,
     },
-    blocking: [],
     invalidRows: [],
   };
 }
@@ -149,55 +141,6 @@ describe('accounts repository', () => {
 });
 
 /* ------------------------------------------------------------------ *
- * projects
- * ------------------------------------------------------------------ */
-
-describe('projects repository', () => {
-  it('derives the inclusive range and patches only the supplied fields', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-
-    const project = t.deps.repos.projects.create(account.id, {
-      name: 'Ravifi 100',
-      startDate: '2025-01-01',
-      durationDays: 100,
-    });
-    expect(project.firstDate).toBe('2025-01-01');
-    expect(project.lastDate).toBe('2025-04-10');
-
-    const renamed = t.deps.repos.projects.update(account.id, { name: 'Ravifi 1000' });
-    expect(renamed?.name).toBe('Ravifi 1000');
-    expect(renamed?.startDate).toBe('2025-01-01');
-    expect(renamed?.durationDays).toBe(100);
-
-    const stretched = t.deps.repos.projects.update(account.id, { durationDays: 1000 });
-    expect(stretched?.durationDays).toBe(1000);
-    expect(stretched?.lastDate).toBe('2027-09-27');
-
-    expect(t.deps.repos.projects.deleteByAccountId(account.id)).toBe(true);
-    expect(t.deps.repos.projects.findByAccountId(account.id)).toBeUndefined();
-    expect(t.deps.repos.projects.update(account.id, { name: 'gone' })).toBeUndefined();
-  });
-
-  it('makes the single-active-project rule a UNIQUE violation', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-    t.deps.repos.projects.create(account.id, {
-      name: 'One',
-      startDate: '2025-01-01',
-      durationDays: 10,
-    });
-    expect(() =>
-      t.deps.repos.projects.create(account.id, {
-        name: 'Two',
-        startDate: '2025-02-01',
-        durationDays: 10,
-      }),
-    ).toThrow(/UNIQUE/);
-  });
-});
-
-/* ------------------------------------------------------------------ *
  * snapshots — the canonical encodings
  * ------------------------------------------------------------------ */
 
@@ -205,11 +148,10 @@ describe('snapshots repository', () => {
   it('round-trips an untested metric and a tested zero distinctly', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
 
-    const untested = t.deps.repos.snapshots.create(project.id, blankSnapshot({ date: '2025-01-10' }));
+    const untested = t.deps.repos.snapshots.create(account.id, blankSnapshot({ date: '2025-01-10' }));
     const tested = t.deps.repos.snapshots.create(
-      project.id,
+      account.id,
       blankSnapshot({
         date: '2025-01-11',
         pullUps: 0,
@@ -248,15 +190,14 @@ describe('snapshots repository', () => {
   it('stores weight as exact text, never a float', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
 
     const created = t.deps.repos.snapshots.create(
-      project.id,
+      account.id,
       blankSnapshot({ date: '2025-01-12', weightKg: '82.40' }),
     );
     expect(created.weightKg).toBe('82.40');
 
-    const reread = t.deps.repos.snapshots.findByDate(project.id, '2025-01-12');
+    const reread = t.deps.repos.snapshots.findByDate(account.id, '2025-01-12');
     expect(reread?.weightKg).toBe('82.40');
     expect(typeof reread?.weightKg).toBe('string');
 
@@ -268,70 +209,66 @@ describe('snapshots repository', () => {
 
     // A long decimal survives too: no rounding, no exponent, no re-canonicalisation.
     const precise = t.deps.repos.snapshots.create(
-      project.id,
+      account.id,
       blankSnapshot({ date: '2025-01-13', weightKg: '0.125' }),
     );
     expect(t.deps.repos.snapshots.findById(account.id, precise.id)?.weightKg).toBe('0.125');
   });
 
-  it('enforces UNIQUE(project_id, snapshot_date) in the database', async () => {
+  it('enforces UNIQUE(account_id, snapshot_date) in the database', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
 
-    t.deps.repos.snapshots.create(project.id, blankSnapshot({ date: '2025-02-01' }));
+    t.deps.repos.snapshots.create(account.id, blankSnapshot({ date: '2025-02-01' }));
     expect(() =>
-      t.deps.repos.snapshots.create(project.id, blankSnapshot({ date: '2025-02-01', pullUps: 5 })),
+      t.deps.repos.snapshots.create(account.id, blankSnapshot({ date: '2025-02-01', pullUps: 5 })),
     ).toThrow(/UNIQUE/);
-    expect(t.deps.repos.snapshots.countByProject(project.id)).toBe(1);
+    expect(t.deps.repos.snapshots.countByAccount(account.id)).toBe(1);
 
-    // The same date under a different project is fine: the constraint is per project.
+    // The same date under a different account is fine: the constraint is per account.
     const other = await seedAccount(t);
-    const otherProject = await seedProject(t, other.id);
     expect(() =>
-      t.deps.repos.snapshots.create(otherProject.id, blankSnapshot({ date: '2025-02-01' })),
+      t.deps.repos.snapshots.create(other.id, blankSnapshot({ date: '2025-02-01' })),
     ).not.toThrow();
   });
 
   it('lists newest first, ascending for export, and reports every occupied date', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
 
     for (const date of ['2025-01-05', '2025-01-01', '2025-01-03']) {
-      t.deps.repos.snapshots.create(project.id, blankSnapshot({ date }));
+      t.deps.repos.snapshots.create(account.id, blankSnapshot({ date }));
     }
 
-    expect(t.deps.repos.snapshots.listByProject(project.id).map((s) => s.date)).toEqual([
+    expect(t.deps.repos.snapshots.listByAccount(account.id).map((s) => s.date)).toEqual([
       '2025-01-05',
       '2025-01-03',
       '2025-01-01',
     ]);
-    expect(t.deps.repos.snapshots.listByProjectAscending(project.id).map((s) => s.date)).toEqual([
+    expect(t.deps.repos.snapshots.listByAccountAscending(account.id).map((s) => s.date)).toEqual([
       '2025-01-01',
       '2025-01-03',
       '2025-01-05',
     ]);
-    expect(t.deps.repos.snapshots.listDates(project.id)).toEqual([
+    expect(t.deps.repos.snapshots.listDates(account.id)).toEqual([
       '2025-01-01',
       '2025-01-03',
       '2025-01-05',
     ]);
-    expect(t.deps.repos.snapshots.countByProject(project.id)).toBe(3);
+    expect(t.deps.repos.snapshots.countByAccount(account.id)).toBe(3);
   });
 
   it('updates every field including blanking a value, and stamps updatedAt from the clock', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
     const created = t.deps.repos.snapshots.create(
-      project.id,
+      account.id,
       blankSnapshot({ date: '2025-01-10', pullUps: 12, notesMarkdown: '# day one' }),
     );
 
     t.clock.advanceDays(2);
     const updated = t.deps.repos.snapshots.update(
-      project.id,
+      account.id,
       created.id,
       blankSnapshot({ date: '2025-01-20', pushUps: 40 }),
     );
@@ -342,16 +279,15 @@ describe('snapshots repository', () => {
     expect(updated?.updatedAt).toBe(t.clock.nowIso());
 
     expect(
-      t.deps.repos.snapshots.update(project.id, 'NOSUCHSNAPSHOT', blankSnapshot()),
+      t.deps.repos.snapshots.update(account.id, 'NOSUCHSNAPSHOT', blankSnapshot()),
     ).toBeUndefined();
-    expect(t.deps.repos.snapshots.deleteById(project.id, created.id)).toBe(true);
-    expect(t.deps.repos.snapshots.deleteById(project.id, created.id)).toBe(false);
+    expect(t.deps.repos.snapshots.deleteById(account.id, created.id)).toBe(true);
+    expect(t.deps.repos.snapshots.deleteById(account.id, created.id)).toBe(false);
   });
 
   it('replaces a date wholesale and reports the photo that became unreferenced', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    const project = await seedProject(t, account.id);
     const seeded = await seedSnapshot(t, account.id, {
       date: '2025-01-15',
       photo: true,
@@ -361,7 +297,7 @@ describe('snapshots repository', () => {
     expect(seeded.photo).not.toBeNull();
 
     const result = t.deps.repos.snapshots.replaceForDate(
-      project.id,
+      account.id,
       blankSnapshot({ date: '2025-01-15', pushUps: 3 }),
     );
 
@@ -370,11 +306,11 @@ describe('snapshots repository', () => {
     expect(result.snapshot.pullUps).toBeNull();
     expect(result.snapshot.notesMarkdown).toBeNull();
     expect(result.snapshot.photo).toBeNull();
-    expect(t.deps.repos.snapshots.countByProject(project.id)).toBe(1);
+    expect(t.deps.repos.snapshots.countByAccount(account.id)).toBe(1);
 
     // Nothing existed for a fresh date, so nothing became unreferenced.
     const fresh = t.deps.repos.snapshots.replaceForDate(
-      project.id,
+      account.id,
       blankSnapshot({ date: '2025-01-16' }),
     );
     expect(fresh.replacedPhotoId).toBeNull();
@@ -383,7 +319,6 @@ describe('snapshots repository', () => {
   it('projects a photo as an id, a URL and its intrinsic size', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    await seedProject(t, account.id);
     const seeded = await seedSnapshot(t, account.id, { date: '2025-01-18', photo: true });
 
     const reread = t.deps.repos.snapshots.findById(account.id, seeded.id);
@@ -403,15 +338,9 @@ describe('account scoping', () => {
     const t = await makeApp();
     const owner = await seedAccount(t);
     const stranger = await seedAccount(t);
-    const project = await seedProject(t, owner.id);
     const snapshot = await seedSnapshot(t, owner.id, { date: '2025-01-20', photo: true });
     const photoId = snapshot.photo?.id ?? '';
 
-    const subscription = t.deps.repos.pushSubscriptions.upsertByEndpoint(owner.id, {
-      endpoint: 'https://push.example.test/owner',
-      keys: { p256dh: 'p', auth: 'a' },
-      timeZone: 'Europe/Rome',
-    });
     const staging = t.deps.repos.importStagings.create(owner.id, {
       kind: 'csv',
       uploadPath: '/tmp/nowhere',
@@ -437,13 +366,6 @@ describe('account scoping', () => {
     expect(t.deps.repos.photos.isReferencedByAccount(owner.id, photoId)).toBe(true);
     expect(t.deps.repos.photos.listIdsByAccount(stranger.id)).toEqual([]);
 
-    expect(t.deps.repos.pushSubscriptions.findById(stranger.id, subscription.id)).toBeUndefined();
-    expect(t.deps.repos.pushSubscriptions.listByAccount(stranger.id)).toEqual([]);
-    expect(
-      t.deps.repos.pushSubscriptions.update(stranger.id, subscription.id, { enabled: false }),
-    ).toBeUndefined();
-    expect(t.deps.repos.pushSubscriptions.deleteById(stranger.id, subscription.id)).toBe(false);
-
     expect(
       t.deps.repos.importStagings.findActive(stranger.id, staging.id, t.clock.nowIso()),
     ).toBeUndefined();
@@ -452,12 +374,8 @@ describe('account scoping', () => {
     expect(t.deps.repos.sessions.deleteById(stranger.id, session.id)).toBe(false);
     expect(t.deps.repos.tokens.consume(stranger.id, token.id)).toBe(false);
 
-    expect(t.deps.repos.projects.findByAccountId(stranger.id)).toBeUndefined();
-    expect(t.deps.repos.projects.deleteByAccountId(stranger.id)).toBe(false);
-
     // Everything the stranger could not touch is still exactly where it was.
-    expect(t.deps.repos.snapshots.countByProject(project.id)).toBe(1);
-    expect(t.deps.repos.pushSubscriptions.findById(owner.id, subscription.id)?.enabled).toBe(true);
+    expect(t.deps.repos.snapshots.countByAccount(owner.id)).toBe(1);
     expect(t.deps.repos.tokens.findByHash('ownertoken')?.consumedAt).toBeNull();
   });
 });
@@ -473,8 +391,6 @@ describe('foreign-key cascades', () => {
 
     const account = await seedAccount(t);
     const survivor = await seedAccount(t);
-    await seedProject(t, account.id);
-    await seedProject(t, survivor.id);
     await seedSnapshot(t, account.id, { date: '2025-01-02', photo: true });
     await seedSnapshot(t, survivor.id, { date: '2025-01-02', photo: true });
 
@@ -487,17 +403,6 @@ describe('foreign-key cascades', () => {
       tokenHash: 'doomed-token',
       expiresAt: '2999-01-01T00:00:00.000Z',
     });
-    const subscription = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      endpoint: 'https://push.example.test/doomed',
-      keys: { p256dh: 'p', auth: 'a' },
-      timeZone: 'Europe/Rome',
-    });
-    t.deps.repos.reminderSchedule.upsert(subscription.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T07:00:00.000Z',
-      state: 'pending',
-    });
     t.deps.repos.importStagings.create(account.id, {
       kind: 'zip',
       uploadPath: '/tmp/doomed',
@@ -505,50 +410,26 @@ describe('foreign-key cascades', () => {
       expiresAt: '2999-01-01T00:00:00.000Z',
     });
 
-    expect(countRows(t, 'projects')).toBe(2);
     expect(countRows(t, 'snapshots')).toBe(2);
     expect(countRows(t, 'photos')).toBe(2);
-    expect(countRows(t, 'reminder_schedule')).toBe(1);
 
     expect(t.deps.repos.accounts.deleteById(account.id)).toBe(true);
 
-    expect(countRows(t, 'projects')).toBe(1);
     expect(countRows(t, 'snapshots')).toBe(1);
     expect(countRows(t, 'photos')).toBe(1);
     expect(countRows(t, 'sessions')).toBe(1); // the survivor's seeded session
     expect(countRows(t, 'account_tokens')).toBe(0);
-    expect(countRows(t, 'push_subscriptions')).toBe(0);
-    expect(countRows(t, 'reminder_schedule')).toBe(0);
     expect(countRows(t, 'import_stagings')).toBe(0);
 
     // The survivor is untouched.
-    expect(t.deps.repos.projects.findByAccountId(survivor.id)).toBeDefined();
+    expect(t.deps.repos.snapshots.countByAccount(survivor.id)).toBe(1);
     expect(t.deps.repos.sessions.findByTokenHash('doomed-session')).toBeUndefined();
   });
 
-  it('deleting a subscription cascades its schedule rows', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-    const subscription = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      endpoint: 'https://push.example.test/one',
-      keys: { p256dh: 'p', auth: 'a' },
-      timeZone: 'Europe/Rome',
-    });
-    t.deps.repos.reminderSchedule.upsert(subscription.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T07:00:00.000Z',
-      state: 'pending',
-    });
-
-    expect(t.deps.repos.pushSubscriptions.deleteById(account.id, subscription.id)).toBe(true);
-    expect(countRows(t, 'reminder_schedule')).toBe(0);
-  });
-
-  it('refuses a snapshot whose project does not exist', async () => {
+  it('refuses a snapshot whose account does not exist', async () => {
     const t = await makeApp();
     expect(() =>
-      t.deps.repos.snapshots.create('NOSUCHPROJECT', blankSnapshot()),
+      t.deps.repos.snapshots.create('NOSUCHACCOUNT', blankSnapshot()),
     ).toThrow(/FOREIGN KEY/);
   });
 });
@@ -580,21 +461,18 @@ describe('photos repository', () => {
     expect(t.deps.repos.photos.findOwnerAccountId('NOSUCHPHOTO')).toBeUndefined();
     expect(t.deps.repos.photos.isReferencedByAccount(owner.id, photoId)).toBe(false);
 
-    await seedProject(t, owner.id);
-    const project = t.deps.repos.projects.findByAccountId(owner.id);
     t.deps.repos.snapshots.create(
-      project?.id ?? '',
+      owner.id,
       blankSnapshot({ date: '2025-01-04', photoId }),
     );
     expect(t.deps.repos.photos.isReferencedByAccount(owner.id, photoId)).toBe(true);
-    expect(t.deps.repos.photos.findIdsForProject(project?.id ?? '')).toEqual([photoId]);
+    expect(t.deps.repos.photos.listIdsByAccount(owner.id)).toEqual([photoId]);
     expect(t.deps.repos.photos.deleteById(stranger.id, photoId)).toBe(false);
   });
 
   it('lists only unreferenced rows older than the grace cutoff', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    await seedProject(t, account.id);
     const attached = await seedSnapshot(t, account.id, { date: '2025-01-06', photo: true });
 
     const loose = t.deps.repos.photos.create(account.id, {
@@ -619,7 +497,6 @@ describe('photos repository', () => {
   it('nulls the snapshot photo link rather than deleting the snapshot', async () => {
     const t = await makeApp();
     const account = await seedAccount(t);
-    await seedProject(t, account.id);
     const snapshot = await seedSnapshot(t, account.id, { date: '2025-01-07', photo: true });
 
     expect(t.deps.repos.photos.deleteById(account.id, snapshot.photo?.id ?? '')).toBe(true);
@@ -702,177 +579,6 @@ describe('account tokens repository', () => {
     // The consumed verification token is still there until the cleanup job runs.
     expect(t.deps.repos.tokens.deleteExpiredOrConsumed(t.clock.nowIso())).toBe(1);
     expect(t.deps.repos.tokens.findByHash('verify-hash')).toBeUndefined();
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * push subscriptions and the reminder schedule
- * ------------------------------------------------------------------ */
-
-describe('push subscriptions repository', () => {
-  it('upserts by endpoint without resurrecting a disabled installation', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-    const input = {
-      endpoint: 'https://push.example.test/abc',
-      keys: { p256dh: 'key-1', auth: 'auth-1' },
-      timeZone: 'Europe/Rome',
-    };
-
-    const first = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, input);
-    expect(first.enabled).toBe(true);
-    expect(first.failureCount).toBe(0);
-    expect(first.lastErrorAt).toBeNull();
-    expect(Object.keys(first).some((key) => key.includes('_'))).toBe(false);
-
-    const disabled = t.deps.repos.pushSubscriptions.update(account.id, first.id, {
-      enabled: false,
-      failureCount: 3,
-      lastErrorAt: '2025-03-10T09:00:00.000Z',
-    });
-    expect(disabled?.enabled).toBe(false);
-    expect(disabled?.failureCount).toBe(3);
-    expect(t.deps.repos.pushSubscriptions.listEnabledByAccount(account.id)).toEqual([]);
-
-    // Re-subscribing after a browser key rotation is idempotent and does not re-enable.
-    const again = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      ...input,
-      keys: { p256dh: 'key-2', auth: 'auth-2' },
-      timeZone: 'America/New_York',
-    });
-    expect(again.id).toBe(first.id);
-    expect(again.p256dhKey).toBe('key-2');
-    expect(again.timeZone).toBe('America/New_York');
-    expect(again.enabled).toBe(false);
-    expect(t.deps.repos.pushSubscriptions.listByAccount(account.id)).toHaveLength(1);
-
-    const cleared = t.deps.repos.pushSubscriptions.update(account.id, first.id, {
-      enabled: true,
-      lastErrorAt: null,
-    });
-    expect(cleared?.enabled).toBe(true);
-    expect(cleared?.lastErrorAt).toBeNull();
-    expect(cleared?.failureCount).toBe(3); // untouched: it was not in the patch
-    expect(cleared?.timeZone).toBe('America/New_York');
-
-    expect(t.deps.repos.pushSubscriptions.deleteByEndpoint(account.id, input.endpoint)).toBe(true);
-    expect(t.deps.repos.pushSubscriptions.listByAccount(account.id)).toEqual([]);
-  });
-});
-
-describe('reminder schedule repository', () => {
-  it('keeps one row per (subscription, milestone) and moves it through its states', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-    const subscription = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      endpoint: 'https://push.example.test/sched',
-      keys: { p256dh: 'p', auth: 'a' },
-      timeZone: 'Europe/Rome',
-    });
-
-    const pending = t.deps.repos.reminderSchedule.upsert(subscription.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T07:00:00.000Z',
-      state: 'pending',
-    });
-    expect(pending.attempts).toBe(0);
-    expect(pending.sentAt).toBeNull();
-
-    // A time-zone change recomputes due_at in place rather than adding a row.
-    const moved = t.deps.repos.reminderSchedule.upsert(subscription.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T13:00:00.000Z',
-      state: 'pending',
-    });
-    expect(moved.id).toBe(pending.id);
-    expect(moved.dueAt).toBe('2025-02-19T13:00:00.000Z');
-    expect(t.deps.repos.reminderSchedule.listBySubscription(subscription.id)).toHaveLength(1);
-
-    t.deps.repos.reminderSchedule.upsert(subscription.id, {
-      milestoneDay: 100,
-      targetDate: '2025-04-10',
-      dueAt: '2025-04-10T06:00:00.000Z',
-      state: 'suppressed',
-    });
-    expect(
-      t.deps.repos.reminderSchedule.listBySubscription(subscription.id).map((r) => r.milestoneDay),
-    ).toEqual([50, 100]);
-
-    const sent = t.deps.repos.reminderSchedule.updateState(subscription.id, pending.id, {
-      state: 'sent',
-      attempts: 1,
-      sentAt: '2025-02-19T13:00:01.000Z',
-    });
-    expect(sent?.state).toBe('sent');
-    expect(sent?.attempts).toBe(1);
-    expect(sent?.sentAt).toBe('2025-02-19T13:00:01.000Z');
-    expect(
-      t.deps.repos.reminderSchedule.updateState('OTHERSUBSCRIPTION', pending.id, { state: 'failed' }),
-    ).toBeUndefined();
-
-    // Recomputation drops only the non-terminal rows.
-    expect(t.deps.repos.reminderSchedule.deleteByStates(subscription.id, ['pending', 'suppressed'])).toBe(1);
-    expect(t.deps.repos.reminderSchedule.deleteByStates(subscription.id, [])).toBe(0);
-    expect(
-      t.deps.repos.reminderSchedule.listBySubscription(subscription.id).map((r) => r.state),
-    ).toEqual(['sent']);
-
-    expect(t.deps.repos.reminderSchedule.deleteBySubscription(subscription.id)).toBe(1);
-  });
-
-  it('selects due pending rows with everything the dispatcher needs, oldest first', async () => {
-    const t = await makeApp();
-    const account = await seedAccount(t);
-    const enabled = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      endpoint: 'https://push.example.test/on',
-      keys: { p256dh: 'pk', auth: 'ak' },
-      timeZone: 'Europe/Rome',
-    });
-    const off = t.deps.repos.pushSubscriptions.upsertByEndpoint(account.id, {
-      endpoint: 'https://push.example.test/off',
-      keys: { p256dh: 'pk2', auth: 'ak2' },
-      timeZone: 'Europe/Rome',
-    });
-    t.deps.repos.pushSubscriptions.update(account.id, off.id, { enabled: false });
-
-    t.deps.repos.reminderSchedule.upsert(enabled.id, {
-      milestoneDay: 100,
-      targetDate: '2025-02-20',
-      dueAt: '2025-02-20T07:00:00.000Z',
-      state: 'pending',
-    });
-    t.deps.repos.reminderSchedule.upsert(enabled.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T07:00:00.000Z',
-      state: 'pending',
-    });
-    t.deps.repos.reminderSchedule.upsert(enabled.id, {
-      milestoneDay: 150,
-      targetDate: '2025-09-01',
-      dueAt: '2025-09-01T06:00:00.000Z',
-      state: 'pending',
-    });
-    t.deps.repos.reminderSchedule.upsert(off.id, {
-      milestoneDay: 50,
-      targetDate: '2025-02-19',
-      dueAt: '2025-02-19T07:00:00.000Z',
-      state: 'pending',
-    });
-
-    const due = t.deps.repos.reminderSchedule.listPendingDue('2025-03-01T00:00:00.000Z', 10);
-    expect(due.map((row) => row.milestoneDay)).toEqual([50, 100]);
-    const first = due[0];
-    expect(first?.endpoint).toBe('https://push.example.test/on');
-    expect(first?.p256dhKey).toBe('pk');
-    expect(first?.authKey).toBe('ak');
-    expect(first?.timeZone).toBe('Europe/Rome');
-    expect(first?.accountId).toBe(account.id);
-
-    expect(t.deps.repos.reminderSchedule.listPendingDue('2025-03-01T00:00:00.000Z', 1)).toHaveLength(1);
-    expect(t.deps.repos.reminderSchedule.listPendingDue('2025-01-01T00:00:00.000Z', 10)).toEqual([]);
   });
 });
 

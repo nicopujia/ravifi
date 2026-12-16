@@ -7,7 +7,7 @@
  * otherwise have to take on trust —
  *
  *  1. the four public routes render the SAME timeline, detail, compare and chart components the
- *     owner sees, with photos, day and date labels, filled measurements, rendered notes, the
+ *     owner sees, with photos, date labels, filled measurements, rendered notes, the
  *     charts and the comparison selectors and deltas;
  *  2. no owner control appears anywhere in the output, because no owner container is mounted.
  *
@@ -25,6 +25,7 @@ import { QUERY_KEYS, type PublicProfileDto, type SnapshotDto } from '@ravifi/sha
 
 import { ApiError, NetworkError } from '../../lib/api';
 import { ConnectivityProvider } from '../../lib/connectivity';
+import { formatCalendarDate, formatCalendarDateLong } from '../../lib/format';
 import { isProfileUnavailable } from './PublicProfileBoundary';
 import PublicChartsRoute from './PublicChartsRoute';
 import PublicCompareRoute from './PublicCompareRoute';
@@ -50,14 +51,6 @@ function snapshot(overrides: Partial<SnapshotDto> & { id: string; date: string }
 
 const PROFILE: PublicProfileDto = {
   username: USERNAME,
-  project: {
-    id: 'p1',
-    name: 'Thousand days',
-    startDate: '2026-01-01',
-    durationDays: 1000,
-    firstDate: '2026-01-01',
-    lastDate: '2028-09-26',
-  },
   snapshots: [
     snapshot({
       id: 's2',
@@ -151,20 +144,19 @@ const OWNER_MARKERS = [
   'Delete',
   'Import',
   'Export',
-  'Reminders',
-  'notification',
   '@',
 ];
 
 describe('a public profile publishes the read-only product', () => {
-  it('renders the shared timeline: project, day labels, dates and filled measurements', () => {
-    expect(timeline).toContain('Thousand days');
-    expect(timeline).toContain('Day 60 of 1000');
-    expect(timeline).toContain('Day 10 of 1000');
+  it('renders the shared timeline: dates and filled measurements', () => {
+    const newer = formatCalendarDate('2026-03-01');
+    const older = formatCalendarDate('2026-01-10');
+    expect(timeline).toContain(newer);
+    expect(timeline).toContain(older);
     expect(timeline).toContain('74.5 kg');
     expect(timeline).toContain('12');
     // Newest first, by calendar date.
-    expect(timeline.indexOf('Day 60 of 1000')).toBeLessThan(timeline.indexOf('Day 10 of 1000'));
+    expect(timeline.indexOf(newer)).toBeLessThan(timeline.indexOf(older));
   });
 
   it('shows body photos and the clear no-photo state for an imported snapshot', () => {
@@ -180,13 +172,13 @@ describe('a public profile publishes the read-only product', () => {
       `/u/${USERNAME}/day/2026-03-01`,
       PROFILE,
     );
-    expect(withNotes).toContain('Day 60 of 1000');
+    expect(withNotes).toContain(formatCalendarDateLong('2026-03-01'));
     expect(withNotes).toContain('<strong>strong</strong>');
     expect(withNotes).toContain('Measurements');
   });
 
   it('keeps the photo-less snapshot fully readable rather than hiding it', () => {
-    expect(detail).toContain('Day 10 of 1000');
+    expect(detail).toContain(formatCalendarDateLong('2026-01-10'));
     expect(detail).toContain('78 kg');
     expect(detail).toContain('No photo');
   });
@@ -196,6 +188,7 @@ describe('a public profile publishes the read-only product', () => {
     expect(compare).toContain('Later');
     expect(compare).toContain('<select');
     expect(compare).toContain('Change');
+    expect(compare).toContain('50 days apart');
     // A delta is readable as text, sign included, never as colour alone.
     expect(compare).toMatch(/[−-]3\.5 kg|-3\.5 kg/);
   });
@@ -244,7 +237,7 @@ describe('the unavailable page', () => {
     expect(html).not.toContain('deleted');
     expect(html).not.toContain('renamed');
     // No journal content leaks onto it, and it offers no retry that would probe the URL.
-    expect(html).not.toContain('Thousand days');
+    expect(html).not.toContain('74.5 kg');
     expect(html).not.toContain('Try again');
   });
 

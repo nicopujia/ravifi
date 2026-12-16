@@ -11,12 +11,6 @@ import type { ChartDefinition, ChartSeries } from '@ravifi/shared';
 import type { LineChartSeries } from '../../charts';
 import { formatCalendarDate } from '../../lib/format';
 
-/** The x axis of every chart is the project day, named the same way everywhere. */
-export const X_LABEL = 'Project day';
-
-/** The first tick of that axis, which is always Day 1. */
-export const X_START_LABEL = 'Day 1';
-
 /** The restrained no-data state of a metric nobody has measured yet. */
 export const CHART_EMPTY_MESSAGE = 'Nothing recorded for this metric yet.';
 
@@ -56,7 +50,7 @@ const MARKER_PHRASE: Record<ChartSeries['marker'], string> = {
  */
 export function chartCaption(definition: ChartDefinition): string {
   const unit = UNIT_PHRASE[definition.unit] ?? definition.unit;
-  const sentences = [`${definition.title} by project day, in ${unit}.`];
+  const sentences = [`${definition.title} by date, in ${unit}.`];
 
   if (definition.series.length > 1) {
     const described = definition.series
@@ -76,7 +70,7 @@ export function chartCaption(definition: ChartDefinition): string {
 }
 
 /**
- * The shared chart point shape mapped onto the primitive's coordinate props: project day is x,
+ * The shared chart point shape mapped onto the primitive's coordinate props: the calendar day is x,
  * the observation is y, and the date is presented in the reader's locale because it is shown to
  * a person in the tooltip, the accessible name and the hidden data table.
  */
@@ -87,7 +81,7 @@ export function toChartSeries(series: ChartSeries): LineChartSeries {
     marker: series.marker,
     dash: series.dash,
     points: series.points.map((point) => ({
-      x: point.projectDay,
+      x: point.epochDay,
       y: point.value,
       date: formatCalendarDate(point.date),
       valueLabel: point.valueLabel,

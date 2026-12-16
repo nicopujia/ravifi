@@ -9,22 +9,19 @@ decisions. A timeline, side-by-side comparisons and per-measurement charts are w
 afterwards.
 
 It is built for entries made now and then rather than every day. There are no streaks, no
-missing-day warnings, and the only reminder it will ever send is one every 50 project days.
+missing-day warnings, and no reminders.
 
-Two rules shape most of the code:
-
-- **Blank is not zero.** A test you did not do produces no chart point and no comparison
-  difference. A tested zero is recorded as zero and stays distinguishable from a blank everywhere,
-  including through a CSV round trip.
-- **A project gives every date a day number.** A project is a name, a start date and a duration in
-  whole days, so a snapshot is "Day 237 of 1000" as well as a calendar date.
+One rule shapes most of the code: **blank is not zero.** A test you did not do produces no chart
+point and no comparison difference. A tested zero is recorded as zero and stays distinguishable
+from a blank everywhere, including through a CSV round trip.
 
 ## Specification
 
 The functional and architecture specifications in [`.jri/specs`](.jri/specs) were generated with
 **[Just Ralph It](https://justralph.it)**, which interviews you about your idea and then writes the
-specs to build it from. They are the source of truth for this codebase, not a description written
-after the fact — comments throughout the source cite the section they implement.
+specs to build it from. They describe the original version, before projects (a name, a start date,
+and a duration that gave every date a day number) and reminders were removed; everything they say
+about those two no longer applies. Comments throughout the source cite the section they implement.
 
 ## Stack
 
@@ -33,7 +30,7 @@ TypeScript everywhere, strict, ESM only, Node 22+.
 | | |
 |---|---|
 | Client | React 19, Vite 6, React Router 7, TanStack Query 5, CSS Modules, installable PWA |
-| Server | Fastify 5, SQLite via better-sqlite3 (WAL), argon2id, sharp, web-push |
+| Server | Fastify 5, SQLite via better-sqlite3 (WAL), argon2id, sharp |
 | Shared | Domain core used by both sides: calendar maths, validation, CSV format |
 | Tests | Vitest (unit and API), Playwright (mobile Chromium and WebKit) |
 | Host | Caddy in front of a loopback service, systemd user units, Let's Encrypt |
@@ -62,9 +59,8 @@ npm run dev          # client on :5173, API on :8410
 ```
 
 The server reads its configuration from the environment (`RAVIFI_DATA_DIR`, `RAVIFI_PUBLIC_ORIGIN`,
-`RAVIFI_SMTP_URL`, the VAPID key pair, and a few limits — see `server/src/config.ts`). For local
-work `RAVIFI_SMTP_URL` accepts `memory:` or `sink:<dir>`, which write mail to disk instead of
-sending it.
+`RAVIFI_SMTP_URL`, and a few limits — see `server/src/config.ts`). For local work `RAVIFI_SMTP_URL`
+accepts `memory:` or `sink:<dir>`, which write mail to disk instead of sending it.
 
 ```sh
 npm run typecheck
@@ -93,7 +89,7 @@ sign-in page.
 rolling back if the new release does not come up. It refuses to build from a dirty working tree, so
 every release maps to a commit — which `GET /api/health` then reports.
 
-`deploy/scripts/smoke.mjs` is the test that proves it is actually shipped: ~84 assertions over HTTP
+`deploy/scripts/smoke.mjs` is the test that proves it is actually shipped: ~74 assertions over HTTP
 against a running origin, through the real proxy and database, covering registration, verification,
 photos, public profiles, a full export/import round trip, account isolation and deletion.
 

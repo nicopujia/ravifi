@@ -17,11 +17,10 @@ import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { buildChartSeries, type ChartDefinition } from '@ravifi/shared';
 import { LineChart, SeriesKey } from '../../charts';
+import { formatDateTick } from '../../lib/format';
 import { useViewer } from '../../lib/viewer';
 import {
   CHART_EMPTY_MESSAGE,
-  X_LABEL,
-  X_START_LABEL,
   chartCaption,
   chartUnitLine,
   toChartSeries,
@@ -58,7 +57,7 @@ function ChartPanel({ definition }: { definition: ChartDefinition }): ReactEleme
                       {entry.label}
                     </>
                   ) : (
-                    `on Day ${String(last.x)}`
+                    `on ${last.date}`
                   )}
                 </p>
               </li>
@@ -69,8 +68,7 @@ function ChartPanel({ definition }: { definition: ChartDefinition }): ReactEleme
       <LineChart
         series={series}
         xDomain={definition.xDomain}
-        xLabel={X_LABEL}
-        xStartLabel={X_START_LABEL}
+        xFormat={formatDateTick}
         yLabel={definition.yLabel}
         yFormat={definition.valueFormat}
         invertY={definition.invertY}
@@ -82,18 +80,15 @@ function ChartPanel({ definition }: { definition: ChartDefinition }): ReactEleme
 }
 
 export function ChartsView(): ReactElement {
-  const viewer = useViewer();
-  const { project, snapshots } = viewer;
+  const { snapshots } = useViewer();
 
-  const definitions = useMemo(() => buildChartSeries(snapshots, project), [snapshots, project]);
+  const definitions = useMemo(() => buildChartSeries(snapshots), [snapshots]);
 
   return (
     <section className={styles.page}>
       <header className={styles.header}>
         <h1 className={styles.title}>Charts</h1>
-        <p className={styles.subtitle}>
-          Day 1 to Day {project.durationDays} of {project.name}. Only days with a value have a point.
-        </p>
+        <p className={styles.subtitle}>Only days with a value have a point.</p>
       </header>
 
       {/* All five, always. `functional/04` § Automatic charts describes the view as "one

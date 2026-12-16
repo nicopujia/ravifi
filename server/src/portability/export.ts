@@ -1,9 +1,9 @@
 /**
  * Streaming ZIP export (`architecture/08-import-export-pipeline.md` § Export).
  *
- * The serializer's whole input is {@link ExportSource}: a project and its snapshots. It has no
- * reference to an account, so credentials, email, username, profile visibility and notification
- * settings cannot leak into an archive by someone forgetting to filter them — they are not
+ * The serializer's whole input is {@link ExportSource}: the snapshots alone. It has no
+ * reference to an account, so credentials, email, username and profile visibility
+ * cannot leak into an archive by someone forgetting to filter them — they are not
  * reachable from here at all (`functional/07-import-export.md` § Export behavior).
  *
  * Nothing is buffered: the CSV is small and generated in memory, every photo is added to the
@@ -16,17 +16,14 @@ import yazl from 'yazl';
 import {
   V1_COLUMN_NAMES,
   photoPathForDate,
-  serializeProjectRow,
   serializeSnapshotRow,
   type DateString,
-  type ProjectDto,
   type SnapshotDto,
 } from '@ravifi/shared';
 import { SNAPSHOTS_CSV_ENTRY } from './container.js';
 
-/** The project-scoped view the exporter is allowed to see. No account fields exist on it. */
+/** The only view the exporter is allowed to see. No account fields exist on it. */
 export interface ExportSource {
-  project: ProjectDto;
   /** Ascending by date: the row order of `functional/07` § Version 1 CSV schema. */
   snapshots: readonly SnapshotDto[];
 }
@@ -37,31 +34,24 @@ export function exportFilename(username: string, today: DateString): string {
 }
 
 /**
- * Header row, one project row, then one row per snapshot. An empty project still produces a valid
- * file: the header and the project row alone (`functional/07` § Export behavior).
+ * Header row, then one row per snapshot. An empty journal still produces a valid file: the header
+ * alone (`functional/07` § Export behavior).
  */
 export function serializeSnapshotsCsv(source: ExportSource): Promise<Buffer> {
-  const records: Record<string, string>[] = [
-    serializeProjectRow({
-      projectName: source.project.name,
-      startDate: source.project.startDate,
-      durationDays: source.project.durationDays,
+  const records = source.snapshots.map((snapshot) =>
+    serializeSnapshotRow({
+      date: snapshot.date,
+      weightKg: snapshot.weightKg,
+      pullUps: snapshot.pullUps,
+      pushUps: snapshot.pushUps,
+      pistolSquatsLeft: snapshot.pistolSquatsLeft,
+      pistolSquatsRight: snapshot.pistolSquatsRight,
+      runSeconds: snapshot.runSeconds,
+      notesMarkdown: snapshot.notesMarkdown,
+      // The archive path is derived from the date, so the CSV and the entry name cannot drift.
+      photoFile: snapshot.photo ? photoPathForDate(snapshot.date) : null,
     }),
-    ...source.snapshots.map((snapshot) =>
-      serializeSnapshotRow({
-        date: snapshot.date,
-        weightKg: snapshot.weightKg,
-        pullUps: snapshot.pullUps,
-        pushUps: snapshot.pushUps,
-        pistolSquatsLeft: snapshot.pistolSquatsLeft,
-        pistolSquatsRight: snapshot.pistolSquatsRight,
-        runSeconds: snapshot.runSeconds,
-        notesMarkdown: snapshot.notesMarkdown,
-        // The archive path is derived from the date, so the CSV and the entry name cannot drift.
-        photoFile: snapshot.photo ? photoPathForDate(snapshot.date) : null,
-      }),
-    ),
-  ];
+  );
 
   return new Promise((resolve, reject) => {
     // `columns` comes from the shared column list: the header and the field order are the schema

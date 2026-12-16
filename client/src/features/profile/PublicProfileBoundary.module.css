@@ -20,11 +20,6 @@
   font-size: var(--font-size-sm);
 }
 
-.noteProject {
-  color: var(--text-primary);
-  font-weight: var(--font-weight-medium);
-}
-
 /* "The request failed", which is not the same page as "this journal is not available". */
 .problem {
   display: flex;

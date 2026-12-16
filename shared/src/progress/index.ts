@@ -13,12 +13,7 @@
  */
 
 import type { SnapshotDto } from '../api/index.js';
-import {
-  compareDates,
-  projectDay,
-  type DateString,
-  type ProjectCalendar,
-} from '../calendar/index.js';
+import { compareDates, toEpochDay, type DateString } from '../calendar/index.js';
 import {
   compareDecimal,
   formatRunTime,
@@ -178,8 +173,8 @@ export function computeDeltas(earlier: SnapshotDto, later: SnapshotDto): DeltaSe
  * ------------------------------------------------------------------ */
 
 export interface ChartPoint {
-  /** 1-based project day; not clamped, so an out-of-range date keeps its real day. */
-  projectDay: number;
+  /** The date as an epoch day, so distances along the axis are real days. */
+  epochDay: number;
   date: DateString;
   value: number;
   /** Display string for the exact value: `'82.4 kg'`, `'12 reps'`, `'4:30'`. */
@@ -203,6 +198,7 @@ export interface ChartDefinition {
   /** `true` only for the run chart, where lower is better and must read higher. */
   invertY: boolean;
   series: ChartSeries[];
+  /** The first and last epoch day with an observation. */
   xDomain: [number, number];
   /** Axis-tick and readout formatter for a raw value on this chart. */
   valueFormat: (value: number) => string;
@@ -236,7 +232,6 @@ function formatRepLabel(value: number): string {
  */
 function buildPoints(
   ordered: SnapshotDto[],
-  project: ProjectCalendar,
   extract: (snapshot: SnapshotDto) => { value: number; valueLabel: string } | null,
 ): ChartPoint[] {
   const points: ChartPoint[] = [];
@@ -244,14 +239,22 @@ function buildPoints(
     const measured = extract(snapshot);
     if (measured === null) continue;
     points.push({
-      projectDay: projectDay(snapshot.date, project),
+      epochDay: toEpochDay(snapshot.date),
       date: snapshot.date,
       value: measured.value,
       valueLabel: measured.valueLabel,
     });
   }
-  points.sort((a, b) => a.projectDay - b.projectDay);
   return points;
+}
+
+/**
+ * The first through the last observed day of one chart, over all its lines. A chart nobody has
+ * measured has no days to span, and a single day spans itself.
+ */
+function observedDays(series: ChartSeries[]): [number, number] {
+  const days = series.flatMap((entry) => entry.points.map((point) => point.epochDay));
+  return days.length === 0 ? [0, 0] : [Math.min(...days), Math.max(...days)];
 }
 
 /** Reads a weight as a chart number, skipping text that is not a valid weight. */
@@ -284,26 +287,21 @@ function extractRun(snapshot: SnapshotDto): { value: number; valueLabel: string 
  * definition whose series carry an empty `points` array, so the view can show
  * its own no-data state instead of guessing that a chart is missing.
  *
- * The x-axis always spans Day 1 through the project duration. Points come from
- * non-null values only, a tested `0` included, ordered by project day. Dates
- * outside the project range are **not** filtered: they keep their real (out of
- * range) project day and the caller decides what to do with them.
+ * Points come from non-null values only, a tested `0` included, ordered by
+ * calendar date. Each chart's x-axis spans that metric's own first through last
+ * observation, so a metric measured for a month is not squeezed into the corner
+ * of a metric measured for years.
  */
-export function buildChartSeries(
-  snapshots: SnapshotDto[],
-  project: ProjectCalendar,
-): ChartDefinition[] {
+export function buildChartSeries(snapshots: SnapshotDto[]): ChartDefinition[] {
   const ordered = sortOldestFirst(snapshots);
-  const xDomain: [number, number] = [1, project.durationDays];
 
-  return [
+  const charts: Omit<ChartDefinition, 'xDomain'>[] = [
     {
       id: 'weight',
       title: METRIC_LABELS.weightKg,
       yLabel: 'Kilograms',
       unit: 'kg',
       invertY: false,
-      xDomain,
       valueFormat: formatWeightAxisValue,
       series: [
         {
@@ -311,7 +309,7 @@ export function buildChartSeries(
           label: METRIC_LABELS.weightKg,
           marker: 'circle',
           dash: 'solid',
-          points: buildPoints(ordered, project, extractWeight),
+          points: buildPoints(ordered, extractWeight),
         },
       ],
     },
@@ -321,7 +319,6 @@ export function buildChartSeries(
       yLabel: 'Repetitions',
       unit: 'reps',
       invertY: false,
-      xDomain,
       valueFormat: formatRepAxisValue,
       series: [
         {
@@ -329,7 +326,7 @@ export function buildChartSeries(
           label: METRIC_LABELS.pullUps,
           marker: 'circle',
           dash: 'solid',
-          points: buildPoints(ordered, project, (snapshot) => extractReps(snapshot, 'pullUps')),
+          points: buildPoints(ordered, (snapshot) => extractReps(snapshot, 'pullUps')),
         },
       ],
     },
@@ -339,7 +336,6 @@ export function buildChartSeries(
       yLabel: 'Repetitions',
       unit: 'reps',
       invertY: false,
-      xDomain,
       valueFormat: formatRepAxisValue,
       series: [
         {
@@ -347,7 +343,7 @@ export function buildChartSeries(
           label: METRIC_LABELS.pushUps,
           marker: 'circle',
           dash: 'solid',
-          points: buildPoints(ordered, project, (snapshot) => extractReps(snapshot, 'pushUps')),
+          points: buildPoints(ordered, (snapshot) => extractReps(snapshot, 'pushUps')),
         },
       ],
     },
@@ -357,7 +353,6 @@ export function buildChartSeries(
       yLabel: 'Repetitions',
       unit: 'reps',
       invertY: false,
-      xDomain,
       valueFormat: formatRepAxisValue,
       series: [
         {
@@ -365,7 +360,7 @@ export function buildChartSeries(
           label: 'Left leg',
           marker: 'circle',
           dash: 'solid',
-          points: buildPoints(ordered, project, (snapshot) =>
+          points: buildPoints(ordered, (snapshot) =>
             extractReps(snapshot, 'pistolSquatsLeft'),
           ),
         },
@@ -374,7 +369,7 @@ export function buildChartSeries(
           label: 'Right leg',
           marker: 'square',
           dash: 'dashed',
-          points: buildPoints(ordered, project, (snapshot) =>
+          points: buildPoints(ordered, (snapshot) =>
             extractReps(snapshot, 'pistolSquatsRight'),
           ),
         },
@@ -386,7 +381,6 @@ export function buildChartSeries(
       yLabel: '1 km time',
       unit: 'm:ss',
       invertY: true,
-      xDomain,
       valueFormat: formatRunAxisValue,
       series: [
         {
@@ -394,9 +388,11 @@ export function buildChartSeries(
           label: METRIC_LABELS.runSeconds,
           marker: 'circle',
           dash: 'solid',
-          points: buildPoints(ordered, project, extractRun),
+          points: buildPoints(ordered, extractRun),
         },
       ],
     },
   ];
+
+  return charts.map((chart) => ({ ...chart, xDomain: observedDays(chart.series) }));
 }

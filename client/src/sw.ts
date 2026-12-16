@@ -1,8 +1,7 @@
 /**
- * The Ravifi service worker (`architecture/06-client-architecture.md` § PWA shell,
- * `architecture/09-reminders-and-push.md` § Service worker).
+ * The Ravifi service worker (`architecture/06-client-architecture.md` § PWA shell).
  *
- * It does exactly four things, and deliberately nothing else:
+ * It does exactly three things, and deliberately nothing else:
  *
  * 1. **Precaches the app shell.** The build injects its manifest at `self.__WB_MANIFEST`; those
  *    files — `index.html`, the hashed JS and CSS, the icons and the web manifest — are the only
@@ -15,7 +14,6 @@
  *    (`functional/06-public-experience-and-pwa.md` § Connectivity and offline state).
  * 3. **Serves the shell to navigations when the network fails**, so an installed app opens offline
  *    and the client can say so in its own words instead of showing a browser error page.
- * 4. **Shows milestone notifications and handles their activation.**
  *
  * It is written against the platform rather than a caching library, so the whole policy is visible
  * in this file and the client workspace carries no dependency it does not declare.
@@ -40,11 +38,6 @@ const CACHE_PREFIX = 'ravifi-precache-';
 
 /** The document every client route is served from, and the offline fallback for navigations. */
 const SHELL_URL = new URL('index.html', self.location.href).href;
-
-/** Where a notification goes when its payload does not say. */
-const DEFAULT_NOTIFICATION_URL = '/timeline';
-
-const NOTIFICATION_ICON = '/icons/icon-192.png';
 
 /* ------------------------------------------------------------------ *
  * Precache
@@ -171,101 +164,4 @@ self.addEventListener('fetch', (event) => {
   if (PRECACHE_URLS.includes(url.href)) {
     event.respondWith(cacheFirst(request, url.href));
   }
-});
-
-/* ------------------------------------------------------------------ *
- * Push
- * ------------------------------------------------------------------ */
-
-interface MilestonePayload {
-  milestoneDay: number;
-  url: string;
-  tag: string;
-}
-
-/**
- * Reads the payload of `server/src/push/payload.ts`. Anything else — no data, non-JSON, a missing
- * field, an off-origin URL — is ignored rather than guessed at: an empty or wrong notification is
- * worse than none.
- */
-function readPayload(data: PushMessageData | null): MilestonePayload | null {
-  if (data === null) return null;
-
-  let parsed: unknown;
-  try {
-    parsed = data.json();
-  } catch {
-    return null;
-  }
-
-  if (typeof parsed !== 'object' || parsed === null) return null;
-  const candidate = parsed as Record<string, unknown>;
-
-  if (candidate['type'] !== 'milestone') return null;
-
-  const milestoneDay = candidate['milestoneDay'];
-  const url = candidate['url'];
-  const tag = candidate['tag'];
-
-  if (typeof milestoneDay !== 'number' || !Number.isInteger(milestoneDay) || milestoneDay <= 0) return null;
-  // Only an in-app path may be opened; an absolute URL from a push message is never followed.
-  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//')) return null;
-  if (typeof tag !== 'string' || tag === '') return null;
-
-  return { milestoneDay, url, tag };
-}
-
-self.addEventListener('push', (event) => {
-  const payload = readPayload(event.data);
-  if (payload === null) return;
-
-  const day = String(payload.milestoneDay);
-  event.waitUntil(
-    self.registration.showNotification(`Ravifi — day ${day}`, {
-      body: `Today is day ${day} of your project. It is a measurement day whenever you are ready.`,
-      // One tag per milestone, so a re-delivery replaces the notification instead of stacking one.
-      tag: payload.tag,
-      data: { url: payload.url },
-      icon: NOTIFICATION_ICON,
-      badge: NOTIFICATION_ICON,
-    }),
-  );
-});
-
-/* ------------------------------------------------------------------ *
- * Notification activation
- * ------------------------------------------------------------------ */
-
-function targetUrl(notification: Notification): string {
-  const data: unknown = notification.data;
-  const raw =
-    typeof data === 'object' && data !== null && typeof (data as { url?: unknown }).url === 'string'
-      ? (data as { url: string }).url
-      : DEFAULT_NOTIFICATION_URL;
-  const resolved = new URL(raw, self.location.origin);
-  // Same-origin or nothing: a notification never navigates a client off the app.
-  if (resolved.origin !== self.location.origin) return new URL(DEFAULT_NOTIFICATION_URL, self.location.origin).href;
-  return resolved.href;
-}
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const url = targetUrl(event.notification);
-
-  event.waitUntil(
-    (async () => {
-      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-
-      for (const client of clients) {
-        if (new URL(client.url).origin !== self.location.origin) continue;
-        // An already-open Ravifi is reused and taken to the milestone date, so activating a
-        // reminder never leaves two copies of the app open.
-        await client.focus();
-        if ('navigate' in client) await client.navigate(url);
-        return;
-      }
-
-      await self.clients.openWindow(url);
-    })(),
-  );
 });

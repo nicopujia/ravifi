@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import type { SnapshotInput } from '../api/index.js';
 import {
@@ -14,9 +14,6 @@ import {
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
   passwordSchema,
-  projectInputSchema,
-  pushSubscriptionInputSchema,
-  pushSubscriptionPatchSchema,
   registrationSchema,
   RESERVED_USERNAMES,
   signInSchema,
@@ -287,88 +284,6 @@ describe('auth schemas', () => {
       password: 'password_required',
       usernameConfirmation: 'username_confirmation_required',
     });
-  });
-});
-
-/* ------------------------------------------------------------------ *
- * project
- * ------------------------------------------------------------------ */
-
-describe('projectInputSchema', () => {
-  it('accepts a trimmed name, a valid start date and a positive duration', () => {
-    expect(
-      parsed(projectInputSchema, {
-        name: '  Ravifi 300  ',
-        startDate: '2026-01-01',
-        durationDays: 300,
-      }),
-    ).toEqual({ name: 'Ravifi 300', startDate: '2026-01-01', durationDays: 300 });
-  });
-
-  it('rejects a blank or whitespace-only name', () => {
-    expect(issuesOf(projectInputSchema, { name: '', startDate: '2026-01-01', durationDays: 1 })).toEqual(
-      { name: 'project_name_required' },
-    );
-    expect(
-      issuesOf(projectInputSchema, { name: '   ', startDate: '2026-01-01', durationDays: 1 }),
-    ).toEqual({ name: 'project_name_required' });
-    expect(
-      issuesOf(projectInputSchema, { startDate: '2026-01-01', durationDays: 1 }),
-    ).toEqual({ name: 'project_name_required' });
-  });
-
-  it('accepts an 80 character name and rejects 81', () => {
-    expect(
-      parsed(projectInputSchema, {
-        name: 'n'.repeat(80),
-        startDate: '2026-01-01',
-        durationDays: 1,
-      }).name,
-    ).toBe('n'.repeat(80));
-    expect(
-      issuesOf(projectInputSchema, {
-        name: 'n'.repeat(81),
-        startDate: '2026-01-01',
-        durationDays: 1,
-      }),
-    ).toEqual({ name: 'project_name_too_long' });
-  });
-
-  it('rejects an invalid start date', () => {
-    for (const startDate of ['2026-02-30', '01/01/2026', '2026-1-1', '', 20260101]) {
-      expect(
-        issuesOf(projectInputSchema, { name: 'Ravifi', startDate, durationDays: 300 }),
-      ).toEqual({ startDate: 'date_invalid_format' });
-    }
-  });
-
-  it('rejects a range whose last day leaves the calendar instead of throwing later', () => {
-    // Every stated rule of `functional/02` § Project setup is satisfied — a name, a valid start
-    // date, a positive whole-number duration — and `projectRange` still cannot express the last
-    // day, so accepting it would turn the next read of the project into a 500.
-    expect(
-      issuesOf(projectInputSchema, { name: 'Ravifi', startDate: '9999-12-31', durationDays: 300 }),
-    ).toEqual({ durationDays: 'duration_invalid' });
-    expect(
-      parsed(projectInputSchema, { name: 'Ravifi', startDate: '9999-12-31', durationDays: 1 })
-        .durationDays,
-    ).toBe(1);
-  });
-
-  it('rejects durations below 1, above 36500, or non-integer', () => {
-    for (const durationDays of [0, -1, 1.5, 36501, '300', Number.NaN]) {
-      expect(
-        issuesOf(projectInputSchema, { name: 'Ravifi', startDate: '2026-01-01', durationDays }),
-      ).toEqual({ durationDays: 'duration_invalid' });
-    }
-    expect(
-      parsed(projectInputSchema, { name: 'Ravifi', startDate: '2026-01-01', durationDays: 1 })
-        .durationDays,
-    ).toBe(1);
-    expect(
-      parsed(projectInputSchema, { name: 'Ravifi', startDate: '2026-01-01', durationDays: 36500 })
-        .durationDays,
-    ).toBe(36500);
   });
 });
 
@@ -666,40 +581,8 @@ describe('parseSnapshotFormValues', () => {
 });
 
 /* ------------------------------------------------------------------ *
- * push and import
+ * import
  * ------------------------------------------------------------------ */
-
-describe('pushSubscriptionInputSchema', () => {
-  const valid = {
-    endpoint: 'https://push.example.com/send/abc123',
-    keys: { p256dh: 'BPk', auth: 'aX9' },
-    timeZone: 'Europe/Madrid',
-  };
-
-  it('accepts a well-formed subscription', () => {
-    expect(parsed(pushSubscriptionInputSchema, valid)).toEqual(valid);
-  });
-
-  it('rejects a malformed endpoint, key or time zone', () => {
-    expect(issuesOf(pushSubscriptionInputSchema, { ...valid, endpoint: 'not-a-url' })).toEqual({
-      endpoint: 'endpoint_invalid',
-    });
-    expect(
-      issuesOf(pushSubscriptionInputSchema, { ...valid, keys: { p256dh: '', auth: 'aX9' } }),
-    ).toEqual({ 'keys.p256dh': 'push_key_invalid' });
-    expect(issuesOf(pushSubscriptionInputSchema, { ...valid, timeZone: 'Europe / Madrid' })).toEqual(
-      { timeZone: 'time_zone_invalid' },
-    );
-  });
-
-  it('patches accept either field alone', () => {
-    expect(parsed(pushSubscriptionPatchSchema, { enabled: false })).toEqual({ enabled: false });
-    expect(parsed(pushSubscriptionPatchSchema, { timeZone: 'UTC' })).toEqual({ timeZone: 'UTC' });
-    expect(issuesOf(pushSubscriptionPatchSchema, { enabled: 'yes' })).toEqual({
-      enabled: 'enabled_invalid',
-    });
-  });
-});
 
 describe('importConfirmSchema', () => {
   it('accepts both conflict policies', () => {
@@ -736,12 +619,10 @@ describe('issuesFromZodError', () => {
 
   it("joins nested paths with '.'", () => {
     expect(
-      issuesOf(pushSubscriptionInputSchema, {
-        endpoint: 'https://push.example.com/send/abc123',
-        keys: { p256dh: 'BPk', auth: '' },
-        timeZone: 'UTC',
+      issuesOf(z.object({ photo: z.object({ width: z.number({ invalid_type_error: 'width_invalid' }) }) }), {
+        photo: { width: 'wide' },
       }),
-    ).toEqual({ 'keys.auth': 'push_key_invalid' });
+    ).toEqual({ 'photo.width': 'width_invalid' });
   });
 
   it("keys a whole-object issue as '_'", () => {

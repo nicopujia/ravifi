@@ -26,7 +26,7 @@ export function publicProfileUrl(config: Config, username: string): string {
 
 /**
  * The `account` projection of `architecture/04-api-contract.md` § Session and accounts, in full:
- * `{ id, username, email, emailVerified, profilePublic, publicProfileUrl, hasProject, createdAt }`.
+ * `{ id, username, email, emailVerified, profilePublic, publicProfileUrl, createdAt }`.
  *
  * `email` appears here and in outbound transactional mail and nowhere else
  * (`architecture/10` § Data minimization), which is why the public serializer is a separate
@@ -41,7 +41,6 @@ export function toAccountDto(deps: Deps, account: AccountRow): AccountDto {
     emailVerified: account.emailVerifiedAt !== null,
     profilePublic: account.profilePublic,
     publicProfileUrl: publicProfileUrl(deps.config, account.username),
-    hasProject: deps.repos.projects.findByAccountId(account.id) !== undefined,
     createdAt: account.createdAt,
   };
 }
@@ -142,10 +141,10 @@ export function createAccountService(deps: Deps): AccountService {
         return { photoIds, uploadPaths };
       });
 
-      // Committed: project, snapshots, photos, sessions, tokens, subscriptions, schedule rows and
-      // stagings are gone and every session of the account is invalid. Only now are the files
-      // unlinked, so a crash between the two leaves orphans for `photo-gc` rather than rows
-      // pointing at missing bytes (`architecture/02` § Deletion mechanics).
+      // Committed: snapshots, photos, sessions, tokens and stagings are gone and every session of
+      // the account is invalid. Only now are the files unlinked, so a crash between the two leaves
+      // orphans for `photo-gc` rather than rows pointing at missing bytes (`architecture/02` §
+      // Deletion mechanics).
       for (const photoId of removedFiles.photoIds) {
         await deps.media.unlink(photoId);
       }

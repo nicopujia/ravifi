@@ -72,7 +72,6 @@ describe('POST /api/auth/register', () => {
       'createdAt',
       'email',
       'emailVerified',
-      'hasProject',
       'id',
       'profilePublic',
       'publicProfileUrl',
@@ -83,7 +82,6 @@ describe('POST /api/auth/register', () => {
       email: 'Nadia@Example.Test',
       emailVerified: false,
       profilePublic: false,
-      hasProject: false,
       publicProfileUrl: `${t.deps.config.publicOrigin}/u/nadia`,
     });
     expect(JSON.stringify(body)).not.toContain('argon2');

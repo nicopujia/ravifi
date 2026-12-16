@@ -95,10 +95,8 @@ function BlockedList(): ReactElement {
     <>
       <p>Until the address is confirmed, this account cannot:</p>
       <ul className={authStyles.list}>
-        <li>set up a project;</li>
-        <li>create or edit snapshots, or store photos;</li>
-        <li>import or export a project file; or</li>
-        <li>turn on measurement-day reminders.</li>
+        <li>create or edit snapshots, or store photos; or</li>
+        <li>import or export a journal.</li>
       </ul>
       <p>
         Signing in keeps working, and nothing you have already entered is lost. Open the link in the
@@ -158,13 +156,12 @@ export default function VerifyEmailRoute(): ReactElement {
           <div className={authStyles.body}>
             <Banner kind="success" title="Confirmed">
               <p>
-                {confirm.account.email} is confirmed. This account can now set up its project and
-                store snapshots.
+                {confirm.account.email} is confirmed. This account can now store snapshots.
               </p>
             </Banner>
             <div className={authStyles.actions}>
               <LinkButton to={destinationFor(confirm.account)} variant="primary" replace>
-                {confirm.account.hasProject ? 'Go to your timeline' : 'Set up your project'}
+                Go to your timeline
               </LinkButton>
             </div>
           </div>
@@ -222,7 +219,7 @@ export default function VerifyEmailRoute(): ReactElement {
           <p>{account.email} is already confirmed. There is nothing to do here.</p>
           <div className={authStyles.actions}>
             <LinkButton to={destinationFor(account)} variant="primary" replace>
-              {account.hasProject ? 'Go to your timeline' : 'Set up your project'}
+              Go to your timeline
             </LinkButton>
           </div>
         </div>
@@ -245,7 +242,7 @@ export default function VerifyEmailRoute(): ReactElement {
             <Link to="/create-account">create an account</Link>.
           </p>
         ) : (
-          // Verification withholds the project and its snapshots, never the account controls
+          // Verification withholds the snapshots, never the account controls
           // themselves (`functional/02` § Authentication, § Account deletion). This is the page an
           // unverified account is held on, so it is the page that has to offer the way out —
           // otherwise signing out on a shared device would mean clearing cookies.

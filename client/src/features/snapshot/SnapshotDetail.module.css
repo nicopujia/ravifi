@@ -39,12 +39,8 @@
   gap: var(--space-1);
 }
 
-.day {
-  font-size: var(--font-size-2xl);
-}
-
 .date {
-  color: var(--text-secondary);
+  font-size: var(--font-size-2xl);
 }
 
 .section {
@@ -114,7 +110,7 @@
     margin-inline-start: 0;
   }
 
-  .day {
+  .date {
     font-size: var(--font-size-3xl);
   }
 

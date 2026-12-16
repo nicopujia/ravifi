@@ -38,7 +38,7 @@ export interface AccountsRepository {
   updateUsername(accountId: string, username: string): AccountRow | undefined;
   updateProfileVisibility(accountId: string, isPublic: boolean): AccountRow | undefined;
   updatePasswordHash(accountId: string, passwordHash: string): AccountRow | undefined;
-  /** Cascades project, snapshots, photos, sessions, tokens, subscriptions and schedule rows. */
+  /** Cascades snapshots, photos, sessions, tokens and staged imports. */
   deleteById(accountId: string): boolean;
   countAll(): number;
 }

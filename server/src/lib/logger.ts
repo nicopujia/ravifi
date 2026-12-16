@@ -2,7 +2,7 @@
  * Structured logging (`architecture/05-server-runtime.md` § Errors and logging).
  *
  * The redaction list is the enforcement mechanism for "never logged: passwords, password hashes,
- * session or reset tokens, email addresses, note text, photo bytes, push keys". It is applied by
+ * session or reset tokens, email addresses, note text, photo bytes". It is applied by
  * path at every nesting level a request/response serializer can produce, so an accidental
  * `logger.info({ account })` cannot leak an address.
  */
@@ -44,8 +44,6 @@ const SECRET_KEYS = [
   'endpoint',
   'cookie',
   'authorization',
-  'vapidPrivateKey',
-  'vapidPublicKey',
   'smtpUrl',
 ];
 

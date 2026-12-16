@@ -272,7 +272,7 @@ describe('rendered accessibility contract', () => {
     const html = render(
       createElement(kit.TextInput, {
         id: 'name',
-        label: 'Project name',
+        label: 'Name',
         required: true,
         value: '',
         onChange: () => undefined,

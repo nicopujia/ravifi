@@ -21,13 +21,10 @@ export type ApiErrorCode =
   | 'invalid_credentials'
   | 'invalid_token'
   | 'snapshot_date_conflict'
-  | 'project_range_conflict'
   | 'photo_required'
   | 'photo_unprocessable'
   | 'import_file_invalid'
-  | 'import_range_conflict'
   | 'import_staging_expired'
-  | 'no_active_project'
   | 'payload_too_large'
   | 'rate_limited'
   | 'internal_error';
@@ -52,13 +49,10 @@ export const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'invalid_credentials',
   'invalid_token',
   'snapshot_date_conflict',
-  'project_range_conflict',
   'photo_required',
   'photo_unprocessable',
   'import_file_invalid',
-  'import_range_conflict',
   'import_staging_expired',
-  'no_active_project',
   'payload_too_large',
   'rate_limited',
   'internal_error',
@@ -79,13 +73,10 @@ export const ERROR_STATUS: Record<ApiErrorCode, number> = {
   email_unverified: 403,
   forbidden: 403,
   not_found: 404,
-  no_active_project: 404,
   username_taken: 409,
   email_taken: 409,
   snapshot_date_conflict: 409,
-  project_range_conflict: 409,
   photo_required: 409,
-  import_range_conflict: 409,
   import_staging_expired: 409,
   payload_too_large: 413,
   photo_unprocessable: 422,
@@ -99,12 +90,6 @@ export interface SnapshotDateConflictDetails {
   snapshotId: string;
   date: DateString;
 }
-export interface ProjectRangeConflictDetails {
-  blockingDates: DateString[];
-}
-export interface ImportRangeConflictDetails {
-  blockingDates: DateString[];
-}
 
 /* ------------------------------------------------------------------ *
  * Projections
@@ -117,17 +102,7 @@ export interface AccountDto {
   emailVerified: boolean;
   profilePublic: boolean;
   publicProfileUrl: string;
-  hasProject: boolean;
   createdAt: string;
-}
-
-export interface ProjectDto {
-  id: string;
-  name: string;
-  startDate: DateString;
-  durationDays: number;
-  firstDate: DateString;
-  lastDate: DateString;
 }
 
 export interface PhotoDto {
@@ -162,24 +137,9 @@ export interface SnapshotInput {
   notesMarkdown: string | null;
 }
 
-export interface ProjectInput {
-  name: string;
-  startDate: DateString;
-  durationDays: number;
-}
-
 export interface PublicProfileDto {
   username: string;
-  project: ProjectDto;
   snapshots: SnapshotDto[];
-}
-
-export interface PushSubscriptionDto {
-  id: string;
-  endpoint: string;
-  timeZone: string;
-  enabled: boolean;
-  createdAt: string;
 }
 
 /* ------------------------------------------------------------------ *
@@ -197,13 +157,6 @@ export interface ImportRowIssue {
 
 export interface ImportPreview {
   kind: 'csv' | 'zip';
-  source: {
-    projectName: string;
-    startDate: DateString;
-    endDate: DateString;
-    durationDays: number;
-  };
-  projectChanges: { field: 'name' | 'startDate' | 'durationDays'; from: string; to: string }[];
   counts: {
     totalRows: number;
     validRows: number;
@@ -213,7 +166,6 @@ export interface ImportPreview {
     photosPresent: number;
     photosMissing: number;
   };
-  blocking: { policy: ConflictPolicy; code: 'import_range_conflict'; blockingDates: DateString[] }[];
   invalidRows: { rowNumber: number; issues: ImportRowIssue[] }[];
 }
 
@@ -222,7 +174,6 @@ export interface ImportResult {
   replaced: number;
   conflictSkipped: number;
   invalidSkipped: number;
-  project: ProjectDto;
 }
 
 export interface ImportPreviewResponse {
@@ -297,17 +248,6 @@ export interface AccountDeleteRequest {
   usernameConfirmation: string;
 }
 
-/** `GET /api/project`, `POST /api/project`, `PATCH /api/project`. */
-export interface ProjectResponse {
-  project: ProjectDto;
-}
-export type ProjectCreateRequest = ProjectInput;
-export interface ProjectPatchRequest {
-  name?: string;
-  startDate?: DateString;
-  durationDays?: number;
-}
-
 /** `GET /api/snapshots` — the complete list, newest first, no pagination. */
 export interface SnapshotsResponse {
   snapshots: SnapshotDto[];
@@ -332,33 +272,6 @@ export interface ImportConfirmResponse {
   result: ImportResult;
 }
 
-/** `GET /api/push/public-key` -> `200`. */
-export interface PushPublicKeyResponse {
-  publicKey: string;
-}
-
-/** `GET /api/push/subscriptions` -> `200`. */
-export interface PushSubscriptionsResponse {
-  subscriptions: PushSubscriptionDto[];
-}
-
-/** `PUT /api/push/subscriptions` -> `200`; upsert keyed by `endpoint`. */
-export interface PushSubscriptionPutRequest {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  timeZone: string;
-}
-
-/** `PATCH /api/push/subscriptions/:id` -> `200`. */
-export interface PushSubscriptionPatchRequest {
-  enabled?: boolean;
-  timeZone?: string;
-}
-
-export interface PushSubscriptionResponse {
-  subscription: PushSubscriptionDto;
-}
-
 /** `GET /api/health` -> `200` (`architecture/12-operations-and-deployment.md` § Release). */
 export interface HealthResponse {
   status: 'ok';
@@ -372,15 +285,11 @@ export interface HealthResponse {
 
 export const QUERY_KEYS: {
   session: readonly ['session'];
-  project: readonly ['project'];
   snapshots: readonly ['snapshots'];
-  pushSubscriptions: readonly ['pushSubscriptions'];
   publicProfile: (username: string) => readonly ['publicProfile', string];
 } = {
   session: ['session'],
-  project: ['project'],
   snapshots: ['snapshots'],
-  pushSubscriptions: ['pushSubscriptions'],
   publicProfile: (username: string) => ['publicProfile', username],
 };
 

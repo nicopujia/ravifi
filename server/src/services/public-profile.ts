@@ -23,7 +23,6 @@
 
 import {
   normalizeUsername,
-  type ProjectDto,
   type PublicProfileDto,
   type SnapshotDto,
 } from '@ravifi/shared';
@@ -34,7 +33,7 @@ import type { Deps } from '../types.js';
  * The never-public list of `functional/06` § Public-profile content, written as types.
  *
  * Every entry is optional-`never`: a value that actually carries the property cannot be assigned,
- * so `serializePublicProfile(account)` and `serializePublicProfile({ ...account, project })` both
+ * so `serializePublicProfile(account)` and `serializePublicProfile({ ...account, snapshots })` both
  * fail to compile. This is the difference between "we remembered to strip email" and "email
  * cannot get in here".
  */
@@ -52,23 +51,20 @@ interface NeverPublic {
   sessionId?: never;
   sessionToken?: never;
   tokenHash?: never;
-  /** Privacy, notification and other account settings. */
+  /** Privacy and other account settings. */
   profilePublic?: never;
   publicProfileUrl?: never;
   settings?: never;
   timeZone?: never;
-  pushSubscriptions?: never;
 }
 
 /**
- * Everything a public profile may contain: the display username and the two already-public
- * projections of `architecture/04-api-contract.md`. `ProjectDto` and `SnapshotDto` are the same
- * shapes the owner sees — the difference between owner and visitor is the *controls*, which are a
- * client concern, not extra fields.
+ * Everything a public profile may contain: the display username and the snapshots,
+ * in the `SnapshotDto` shape the owner sees — the difference between owner and visitor is the
+ * *controls*, which are a client concern, not extra fields.
  */
 export type PublicProfileSource = {
   username: string;
-  project: ProjectDto;
   /** Newest first, exactly as `GET /api/snapshots` returns them. */
   snapshots: readonly SnapshotDto[];
 } & NeverPublic;
@@ -80,7 +76,6 @@ export type PublicProfileSource = {
 export function serializePublicProfile(source: PublicProfileSource): PublicProfileDto {
   return {
     username: source.username,
-    project: { ...source.project },
     snapshots: source.snapshots.map((snapshot) => ({ ...snapshot })),
   };
 }
@@ -88,8 +83,7 @@ export function serializePublicProfile(source: PublicProfileSource): PublicProfi
 export interface PublicProfileService {
   /**
    * The profile behind a public URL. Throws `not_found` — the same error, the same message — for
-   * an unknown username, a private profile, a deleted account and a public account that has no
-   * project to show.
+   * an unknown username, a private profile and a deleted account.
    */
   byUsername(username: string): PublicProfileDto;
 }
@@ -110,15 +104,11 @@ export function createPublicProfileService(deps: Deps): PublicProfileService {
       const account = repos.accounts.findByUsernameLower(normalizeUsername(username));
       if (!account || !account.profilePublic) unavailable();
 
-      const project = repos.projects.findByAccountId(account.id);
-      if (!project) unavailable();
-
-      // From here on the account row is out of scope on purpose: only the display username, the
-      // project and the snapshots cross into the serializer.
+      // From here on the account row is out of scope on purpose: only the display username
+      // and the snapshots cross into the serializer.
       return serializePublicProfile({
         username: account.username,
-        project,
-        snapshots: repos.snapshots.listByProject(project.id),
+        snapshots: repos.snapshots.listByAccount(account.id),
       });
     },
   };

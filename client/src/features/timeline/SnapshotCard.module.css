@@ -21,6 +21,14 @@
   aspect-ratio: 3 / 4;
 }
 
+/* An entry without a photo keeps a short label in place of the print, so a long imported history of
+   measurements alone does not become a wall of empty frames. */
+.entry .media .missing {
+  aspect-ratio: auto;
+  flex-direction: row;
+  padding: var(--space-2);
+}
+
 .text {
   display: flex;
   min-inline-size: 0;
@@ -34,7 +42,7 @@
   gap: var(--space-1);
 }
 
-.day {
+.date {
   font-size: var(--font-size-lg);
 }
 
@@ -64,12 +72,6 @@
   text-decoration-thickness: 2px;
 }
 
-.date {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  line-height: var(--line-height-snug);
-}
-
 /* -- the newest entry ---------------------------------------------------------------------- */
 
 .latest {
@@ -97,12 +99,8 @@
   line-height: var(--line-height-snug);
 }
 
-.latest .day {
-  font-size: var(--font-size-2xl);
-}
-
 .latest .date {
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-2xl);
 }
 
 /* --bp-md: the newest photograph sits beside its numbers. */
@@ -127,7 +125,7 @@
     gap: var(--space-6);
   }
 
-  .latest .day {
+  .latest .date {
     font-size: var(--font-size-3xl);
   }
 }
@@ -138,7 +136,7 @@
     gap: var(--space-7);
   }
 
-  .latest .day {
+  .latest .date {
     font-size: var(--font-size-4xl);
   }
 

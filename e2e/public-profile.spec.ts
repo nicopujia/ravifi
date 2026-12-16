@@ -8,7 +8,6 @@
 import {
   expect,
   test,
-  createProject,
   createSnapshot,
   registerAndVerify,
   uniqueUser,
@@ -21,7 +20,6 @@ test.describe('public profiles', () => {
   }) => {
     const account = uniqueUser('pub');
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
     await createSnapshot(page, { date: '2026-01-15', weight: '68', notes: 'A quiet week.' });
 
     await page.goto('/settings/profile');
@@ -52,7 +50,7 @@ test.describe('public profiles', () => {
     const anon = await browser.newContext();
     const visitor = await anon.newPage();
     const shell = await visitor.goto(profileUrl);
-    await expect(visitor.getByRole('heading', { name: /day 15 of 1000/i })).toBeVisible();
+    await expect(visitor.getByRole('heading', { name: 'Jan 15, 2026' })).toBeVisible();
     await expect(visitor.getByText('68 kg')).toBeVisible();
     await expect(visitor.getByRole('img', { name: /progress photo from/i })).toBeVisible();
 

@@ -1,53 +1,36 @@
-/**
- * Day numbers are the product's own vocabulary, so the labels are pinned against a known project.
- * The arithmetic itself belongs to `projectDay()` in `@ravifi/shared` and is tested there.
- */
-
 import { describe, expect, it } from 'vitest';
-import type { ProjectDto } from '@ravifi/shared';
+import { toEpochDay } from '@ravifi/shared';
 import {
+  daysApartLabel,
   formatCalendarDate,
   formatCalendarDateLong,
-  projectDayLabel,
-  projectDayShort,
+  formatDateTick,
 } from './format';
 
-const project: ProjectDto = {
-  id: 'p-1',
-  name: 'A thousand days',
-  startDate: '2026-01-01',
-  durationDays: 1000,
-  firstDate: '2026-01-01',
-  lastDate: '2028-09-26',
-};
-
-describe('projectDayLabel', () => {
-  it('numbers the first day 1', () => {
-    expect(projectDayLabel('2026-01-01', project)).toBe('Day 1 of 1000');
-  });
-
-  it('numbers a date inside the project', () => {
-    // 2026-01-01 is day 1, so 2026-08-25 is day 237.
-    expect(projectDayLabel('2026-08-25', project)).toBe('Day 237 of 1000');
-  });
-
-  it('numbers the last day as the duration', () => {
-    expect(projectDayLabel(project.lastDate, project)).toBe('Day 1000 of 1000');
+describe('daysApartLabel', () => {
+  it('counts the days between two dates, in either order', () => {
+    expect(daysApartLabel('2026-08-24', '2026-09-26')).toBe('33 days apart');
+    expect(daysApartLabel('2026-09-26', '2026-08-24')).toBe('33 days apart');
   });
 
   it('crosses a leap day without drifting', () => {
-    expect(projectDayLabel('2028-02-29', project)).toBe('Day 790 of 1000');
+    expect(daysApartLabel('2024-02-28', '2024-03-01')).toBe('2 days apart');
   });
 
-  it('returns the raw value for an unusable date rather than inventing a day', () => {
-    expect(projectDayLabel('not-a-date', project)).toBe('not-a-date');
+  it('says one day and no days in words', () => {
+    expect(daysApartLabel('2026-08-24', '2026-08-25')).toBe('1 day apart');
+    expect(daysApartLabel('2026-08-24', '2026-08-24')).toBe('The same day');
   });
 });
 
-describe('projectDayShort', () => {
-  it('drops the duration', () => {
-    expect(projectDayShort('2026-08-25', project)).toBe('Day 237');
-    expect(projectDayShort('2026-01-01', project)).toBe('Day 1');
+describe('formatDateTick', () => {
+  const day = toEpochDay('2026-01-01');
+
+  it('writes only what the spacing of the axis needs', () => {
+    expect(formatDateTick(day, 'year')).toBe('2026');
+    expect(formatDateTick(day, 'month')).toMatch(/2026/);
+    expect(formatDateTick(day, 'day')).toMatch(/1/);
+    expect(formatDateTick(day, 'day')).not.toMatch(/2026/);
   });
 });
 

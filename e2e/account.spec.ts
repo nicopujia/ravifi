@@ -5,14 +5,12 @@
  * things no unit or API test can reach: effects, focus, the file chooser, the router blocker, and
  * what a person actually sees.
  */
-import { expect, test, createProject, registerAndVerify, uniqueUser } from './helpers';
+import { expect, test, registerAndVerify, uniqueUser } from './helpers';
 
 test.describe('account lifecycle', () => {
-  test('sign out is reachable for an account that has no project yet', async ({ page }) => {
-    // A verified account with no project must still be able to leave a shared device
-    // (`functional/02` § Authentication): neither /settings nor /settings/account may sit behind
-    // the active-project guard, which would bounce this account to /setup instead.
-    const account = uniqueUser('nosetup');
+  test('sign out is reachable for an account that has no snapshots yet', async ({ page }) => {
+    // A new account must be able to leave a shared device (`functional/02` § Authentication).
+    const account = uniqueUser('fresh');
     await registerAndVerify(page, account);
 
     await page.goto('/settings');
@@ -21,7 +19,7 @@ test.describe('account lifecycle', () => {
     const signOut = page.getByRole('button', { name: 'Sign out' });
     await expect(signOut).toBeVisible();
 
-    // The way out of the account itself is reachable too, still without a project.
+    // The way out of the account itself is reachable too.
     await page.goto('/settings/account');
     await expect(page).toHaveURL(/\/settings\/account$/);
     await expect(page.getByRole('button', { name: /^Delete account/ })).toBeVisible();
@@ -39,7 +37,7 @@ test.describe('account lifecycle', () => {
     // Registration signs the account in unverified, so this is the ordinary post-registration
     // state. `functional/02` § Authentication provides sign-out and § Account deletion lets "an
     // authenticated user" delete their own account; § Registration and verification withholds
-    // only the project, snapshots and photos. Behind the verified guard there would be no way off
+    // only the snapshots and photos. Behind the verified guard there would be no way off
     // a shared device except clearing cookies.
     const account = uniqueUser('unverified');
     await page.goto('/create-account');
@@ -58,8 +56,8 @@ test.describe('account lifecycle', () => {
     await expect(page).toHaveURL(/\/settings\/account$/);
     await expect(page.getByRole('button', { name: /^Delete account/ })).toBeVisible();
 
-    // A project still cannot be stored: verification withholds that and only that.
-    await page.goto('/setup');
+    // The journal itself is still withheld: verification withholds that and only that.
+    await page.goto('/timeline');
     await page.waitForURL(/\/verify-email/, { timeout: 15_000 });
 
     await page.goto('/settings');
@@ -74,7 +72,6 @@ test.describe('account lifecycle', () => {
     // a real deletion: the account must not be able to sign in afterwards.
     const account = uniqueUser('del');
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
 
     await page.goto('/settings/account');
 

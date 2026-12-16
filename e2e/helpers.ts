@@ -147,22 +147,9 @@ export async function registerAndVerify(
   const link = await waitForTokenLink(account.email);
   await page.goto(pathOf(link));
   // The app must not claim verification before the server confirms it.
-  await expect(page.getByText(/verified|set up your project|project/i).first()).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Email address confirmed' })).toBeVisible({
     timeout: 15_000,
   });
-}
-
-/** Creates the active project through the setup form. */
-export async function createProject(
-  page: Page,
-  options: { name?: string; startDate?: string; durationDays?: number } = {},
-): Promise<void> {
-  await page.goto('/setup');
-  await page.getByLabel('Project name').fill(options.name ?? 'End-to-end Project');
-  await page.getByLabel('Start date').fill(options.startDate ?? '2026-01-01');
-  await page.getByLabel('Duration').fill(String(options.durationDays ?? 1000));
-  await page.getByRole('button', { name: /create|save|start/i }).first().click();
-  await page.waitForURL(/\/timeline/, { timeout: 15_000 });
 }
 
 /** Fills and saves a snapshot, including the required photo. */

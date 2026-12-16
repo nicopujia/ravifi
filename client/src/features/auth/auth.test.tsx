@@ -168,13 +168,11 @@ describe('session helpers', () => {
     emailVerified: true,
     profilePublic: false,
     publicProfileUrl: 'https://example.test/u/nico',
-    hasProject: true,
     createdAt: '2026-08-19T00:00:00.000Z',
   };
 
   it('routes an account to the first place it can use', () => {
     expect(destinationFor(account)).toBe('/timeline');
-    expect(destinationFor({ ...account, hasProject: false })).toBe('/setup');
     expect(destinationFor({ ...account, emailVerified: false })).toBe('/verify-email');
   });
 

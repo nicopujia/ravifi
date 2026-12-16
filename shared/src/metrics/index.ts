@@ -35,8 +35,7 @@ export type FieldIssueCode =
   | 'run_seconds_out_of_range'
   | 'run_not_positive'
   | 'run_too_large'
-  | 'date_invalid_format'
-  | 'date_outside_project';
+  | 'date_invalid_format';
 
 export type ParseOk<T> = { ok: true; value: T };
 export type ParseFail = { ok: false; code: FieldIssueCode };

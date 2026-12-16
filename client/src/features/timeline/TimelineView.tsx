@@ -2,7 +2,7 @@
  * The timeline, written once for both viewers (`architecture/06-client-architecture.md`
  * § Reused view components).
  *
- * It reads the project and the snapshots from `useViewer()` and never asks who is looking. The
+ * It reads the snapshots from `useViewer()` and never asks who is looking. The
  * owner's "start a snapshot" control arrives through the `actions` and `emptyAction` slots, which
  * an owner-scoped container fills; a public route passes nothing and therefore cannot mount an
  * owner action even by mistake (`functional/06-public-experience-and-pwa.md` § Public-profile
@@ -15,9 +15,8 @@
 
 import { useMemo } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { projectDay, sortNewestFirst } from '@ravifi/shared';
-import { DayRule, EmptyState, VisuallyHidden } from '../../ui';
-import { formatCalendarDate } from '../../lib/format';
+import { sortNewestFirst } from '@ravifi/shared';
+import { EmptyState } from '../../ui';
 import { useIsOwner, useViewer } from '../../lib/viewer';
 import { SnapshotCard } from './SnapshotCard';
 import { snapshotDetailPath } from './paths';
@@ -33,29 +32,15 @@ export interface TimelineViewProps {
 export function TimelineView({ actions, emptyAction }: TimelineViewProps): ReactElement {
   const viewer = useViewer();
   const isOwner = useIsOwner();
-  const { project, snapshots } = viewer;
+  const { snapshots } = viewer;
 
   const ordered = useMemo(() => sortNewestFirst(snapshots), [snapshots]);
 
   return (
     <section className={styles.page}>
       <header className={styles.header}>
-        <h1 className={styles.title}>{project.name}</h1>
+        <h1 className={styles.title}>Timeline</h1>
         {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
-        {/* The project drawn to scale, one mark per entry, with its range written under the ends. */}
-        <div className={styles.range}>
-          <DayRule
-            days={project.durationDays}
-            marks={ordered.map((snapshot) => projectDay(snapshot.date, project))}
-          />
-          <p className={styles.meta}>
-            <span>{formatCalendarDate(project.firstDate)}</span>
-            <VisuallyHidden> to </VisuallyHidden>
-            <span>{project.durationDays} days</span>
-            <VisuallyHidden>, ending </VisuallyHidden>
-            <span>{formatCalendarDate(project.lastDate)}</span>
-          </p>
-        </div>
       </header>
 
       {ordered.length === 0 ? (
@@ -67,7 +52,7 @@ export function TimelineView({ actions, emptyAction }: TimelineViewProps): React
           <p>
             {isOwner
               ? 'The first snapshot begins the journal: a photo, the day it was taken, and whichever measurements you tested that day. Only the photo and the date are required.'
-              : 'Nothing has been recorded in this project so far.'}
+              : 'Nothing has been recorded so far.'}
           </p>
         </EmptyState>
       ) : (
@@ -76,7 +61,6 @@ export function TimelineView({ actions, emptyAction }: TimelineViewProps): React
             <SnapshotCard
               key={snapshot.id}
               snapshot={snapshot}
-              project={project}
               to={snapshotDetailPath(viewer, snapshot.date)}
               latest={index === 0}
             />

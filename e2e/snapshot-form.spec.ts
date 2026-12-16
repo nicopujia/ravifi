@@ -19,7 +19,6 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   test,
-  createProject,
   createSnapshot,
   fixturePhotoPath,
   registerAndVerify,
@@ -40,36 +39,19 @@ test.describe('the snapshot form', () => {
   test.beforeEach(async ({ page }) => {
     const account = uniqueUser('form');
     await registerAndVerify(page, account);
-    await createProject(page, { startDate: '2026-01-01', durationDays: 1000 });
   });
 
-  /*
-   * `functional/05-reminders.md` § Snapshot-independent ritual. Every milestone push carries
-   * `?date=<milestone>`, and activating it must open Ravifi at THAT date's snapshot flow — push
-   * delivery may be delayed and a notification can sit in the tray for days, so "today" is not the
-   * milestone date. When the date is already taken, Ravifi opens the existing snapshot rather than
-   * attempting a duplicate.
-   */
-  test('a reminder deep link opens the milestone date, not today', async ({ page }) => {
-    await page.goto('/snapshots/new?date=2026-04-10');
-    await expect(page.getByLabel('Snapshot date')).toHaveValue('2026-04-10');
+  test('opens on today and accepts a date years in the past', async ({ page }) => {
+    await page.goto('/snapshots/new');
+    const today = await page.evaluate(() => {
+      const now = new Date();
+      const pad = (value: number) => String(value).padStart(2, '0');
+      return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    });
+    await expect(page.getByLabel('Snapshot date')).toHaveValue(today);
 
-    // A link that is malformed or outside the project is ignored rather than trusted.
-    await page.goto('/snapshots/new?date=2025-12-31');
-    await expect(page.getByLabel('Snapshot date')).not.toHaveValue('2025-12-31');
-    await page.goto('/snapshots/new?date=nonsense');
-    await expect(page.getByLabel('Snapshot date')).not.toHaveValue('');
-  });
-
-  test('a reminder deep link for a taken date opens that snapshot instead of a duplicate', async ({
-    page,
-  }) => {
-    await createSnapshot(page, { date: '2026-04-10', weight: '81.5' });
-
-    await page.goto('/snapshots/new?date=2026-04-10');
-
-    await expect(page).toHaveURL(/\/snapshots\/2026-04-10$/);
-    await expect(page.getByRole('button', { name: 'Save snapshot' })).toHaveCount(0);
+    await createSnapshot(page, { date: '2019-05-06', weight: '81.5' });
+    await expect(page).toHaveURL(/\/snapshots\/2019-05-06$/);
   });
 
   test('will not save without a photo, and says so about the photo specifically', async ({

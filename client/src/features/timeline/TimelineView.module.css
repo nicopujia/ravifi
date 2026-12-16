@@ -1,5 +1,4 @@
-/* The timeline page: the project's name and range, the newest entry large, then the rest as a
-   contact sheet of small prints. */
+/* The timeline page: the newest entry large, then the rest as a contact sheet of small prints. */
 
 .page {
   display: flex;
@@ -11,28 +10,11 @@
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-4);
 }
 
 .title {
   font-size: var(--font-size-xl);
-  overflow-wrap: anywhere;
-}
-
-.range {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  grid-column: 1 / -1;
-}
-
-.meta {
-  display: flex;
-  justify-content: space-between;
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-  font-variant-numeric: tabular-nums;
-  line-height: var(--line-height-snug);
 }
 
 .actions {
