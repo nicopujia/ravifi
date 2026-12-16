@@ -15,7 +15,7 @@ DOM="$(date -u +%d)"
 mkdir -p "$BACKUPS/db" "$BACKUPS/photos" "$BACKUPS/config"
 
 echo "==> database"
-/usr/bin/node "$(dirname "${BASH_SOURCE[0]}")/vacuum-into.mjs" "$DATA/db/ravifi.db" "$BACKUPS/db/ravifi-$DATE.db"
+/home/linuxbrew/.linuxbrew/bin/node "$(dirname "${BASH_SOURCE[0]}")/vacuum-into.mjs" "$DATA/db/ravifi.db" "$BACKUPS/db/ravifi-$DATE.db"
 gzip -f "$BACKUPS/db/ravifi-$DATE.db"
 
 echo "==> photos (hard-linked incremental)"
@@ -74,7 +74,7 @@ if [ "$DOW" = "7" ]; then
   trap 'rm -rf "$SCRATCH"' EXIT
   NEWEST="$(ls -1 "$BACKUPS"/db/ravifi-*.db.gz | sort | tail -1)"
   gunzip -c "$NEWEST" > "$SCRATCH/ravifi.db"
-  /usr/bin/node "$(dirname "${BASH_SOURCE[0]}")/verify-restore.mjs" "$SCRATCH/ravifi.db" "$BACKUPS/photos/$DATE"
+  /home/linuxbrew/.linuxbrew/bin/node "$(dirname "${BASH_SOURCE[0]}")/verify-restore.mjs" "$SCRATCH/ravifi.db" "$BACKUPS/photos/$DATE"
 fi
 
 echo "backup $DATE complete"

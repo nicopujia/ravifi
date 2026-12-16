@@ -3,8 +3,6 @@ Description=Ravifi backup (SQLite + photos + env)
 
 [Service]
 Type=oneshot
-# Belt-and-braces: backup.sh calls node by absolute path, but a unit installed against an
-# older release still running bare `node` would otherwise pick up Linuxbrew's build.
 Environment=PATH=/usr/bin:/bin:/usr/local/bin
 EnvironmentFile=/home/nico/services/ravifi/env
 ExecStart=/home/nico/services/ravifi/current/deploy/scripts/backup.sh

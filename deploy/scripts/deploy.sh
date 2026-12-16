@@ -62,7 +62,7 @@ cp    "$REPO/client/package.json" "$TARGET/client/package.json"
 # from the build tree.
 ( cd "$TARGET" && npm ci --omit=dev --no-audit --no-fund )
 # Prove the runtime resolution actually works before this release is allowed to serve traffic.
-( cd "$TARGET" && /usr/bin/node -e "import('@ravifi/shared').then(m => { if (typeof m.addDays !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
+( cd "$TARGET" && /home/linuxbrew/.linuxbrew/bin/node -e "import('@ravifi/shared').then(m => { if (typeof m.addDays !== 'function') { throw new Error('@ravifi/shared did not resolve to the built module'); } console.log('shared resolves ok'); })" )
 
 # Provenance, so `cat /home/nico/services/ravifi/current/RELEASE` answers "what is actually running".
 # Read by the systemd unit as a second EnvironmentFile, so `GET /api/health` reports the commit
@@ -77,7 +77,7 @@ built_by=$(id -un)@$(hostname)
 RELEASE_EOF
 
 echo "==> 3/6 migrate $RAVIFI_DATA_DIR"
-( cd "$TARGET" && /usr/bin/node server/dist/migrate.js )
+( cd "$TARGET" && /home/linuxbrew/.linuxbrew/bin/node server/dist/migrate.js )
 
 echo "==> 4/6 repoint current -> $TARGET"
 ln -sfn "$TARGET" "$CURRENT.tmp" && mv -Tf "$CURRENT.tmp" "$CURRENT"

@@ -35,13 +35,13 @@ The application listens on loopback only; TLS terminates in nginx. Static assets
 
 systemd **user** service `ravifi.service` (with `loginctl enable-linger`):
 
-- `WorkingDirectory=/home/nico/services/ravifi/current`, `EnvironmentFile=/home/nico/services/ravifi/env`, `ExecStart=/usr/bin/node server/dist/index.js`.
+- `WorkingDirectory=/home/nico/services/ravifi/current`, `EnvironmentFile=/home/nico/services/ravifi/env`, `ExecStart=/home/linuxbrew/.linuxbrew/bin/node server/dist/index.js`.
 - `Restart=always`, `RestartSec=2`, `TimeoutStopSec=30` (matching graceful shutdown), `StandardOutput=journal`.
 - One instance. `ravifi.service` must never be templated or scaled: the SQLite writer and the reminder scheduler assume exclusivity (`architecture/00-overview.md`, `architecture/09-reminders-and-push.md`).
 
-Every deploy and backup script invokes node by **absolute path** (`/usr/bin/node`, currently
-v22). A bare `node` resolves through PATH to Linuxbrew's build, whose NODE_MODULE_VERSION does
-not match the compiled `better_sqlite3.node` — this silently broke `ravifi-backup.service` for
+Every deploy and backup script invokes node by **absolute path** (`/home/linuxbrew/.linuxbrew/bin/node`,
+the only Node on the host, currently v26). Build and runtime must use the same Node: a mismatch once
+made the compiled `better_sqlite3.node` unloadable and silently broke `ravifi-backup.service` for
 13 consecutive days (2026-08-20 to 2026-09-01) before it was noticed.
 
 ## Secrets and environment
