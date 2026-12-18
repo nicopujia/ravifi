@@ -1,0 +1,143 @@
+/*
+ * The crop view: shapes on top, the photo with its box in the middle, the actions at the bottom.
+ * The photo is as large as the sheet allows while the buttons stay on screen.
+ */
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shapes {
+  display: flex;
+  gap: var(--space-2);
+  /* One row that scrolls sideways on a phone, so the photo keeps the room. */
+  overflow-x: auto;
+  padding-block: 2px;
+  scrollbar-width: none;
+}
+
+.shapes > * {
+  flex: none;
+}
+
+/* The chosen shape reads at a glance: a heavier border and weight, not only a tint. */
+.shapes > [aria-pressed='true'] {
+  border-color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* The photo keeps its own shape; the box is positioned in percentages of it. */
+.stage {
+  position: relative;
+  overflow: hidden;
+  inline-size: min(100%, calc(46dvh * var(--crop-ratio)));
+  margin-inline: auto;
+  aspect-ratio: var(--crop-ratio);
+  cursor: crosshair;
+  /* A drag on the photo crops; it must not scroll the sheet or start the browser's image drag. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  pointer-events: none;
+}
+
+/* Everything outside the box is dimmed by the box's own shadow, clipped to the photo. */
+.box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 55%);
+  cursor: move;
+}
+
+.box:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Thirds lines, faint, to help line a body up the same way each time. */
+.thirds {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 45%) calc(33.33% - 0.5px), rgb(255 255 255 / 45%) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgb(255 255 255 / 45%) calc(66.66% - 0.5px), rgb(255 255 255 / 45%) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.33% - 0.5px), rgb(255 255 255 / 45%) calc(33.33% - 0.5px), rgb(255 255 255 / 45%) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgb(255 255 255 / 45%) calc(66.66% - 0.5px), rgb(255 255 255 / 45%) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+
+/* A finger-sized grab area around each corner, with a small visible square in it. */
+.handle {
+  position: absolute;
+  inline-size: var(--touch-target, 44px);
+  block-size: var(--touch-target, 44px);
+  margin: calc(var(--touch-target, 44px) / -2);
+}
+
+.handle::after {
+  position: absolute;
+  inset: calc(50% - 8px);
+  content: '';
+  background: #ffffff;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+}
+
+.handle[data-corner='nw'] {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.handle[data-corner='ne'] {
+  top: 0;
+  left: 100%;
+  cursor: nesw-resize;
+}
+
+.handle[data-corner='sw'] {
+  top: 100%;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.handle[data-corner='se'] {
+  top: 100%;
+  left: 100%;
+  cursor: nwse-resize;
+}
+
+.help {
+  margin-block-start: calc(var(--space-1) * -1);
+}
+
+.help,
+.size {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}

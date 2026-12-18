@@ -15,13 +15,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, ReactElement } from 'react';
 import type { PhotoDto } from '@ravifi/shared';
-import { Button, CameraIcon, ImageIcon, Photo, Spinner, WarningIcon } from '../../ui';
+import { Button, CameraIcon, CropIcon, ImageIcon, Photo, Spinner, WarningIcon } from '../../ui';
 import {
   PHOTO_INPUT_ACCEPT,
   PhotoProcessingError,
+  fetchStoredPhoto,
+  loadForCropping,
   processSelectedFile,
+  type PhotoCrop,
   type SelectedPhoto,
 } from '../../lib/photo';
+import { CropDialog } from './CropDialog';
 import styles from './PhotoPicker.module.css';
 
 export interface PhotoPickerProps {
@@ -62,6 +66,58 @@ export function PhotoPicker({
   const libraryInputRef = useRef<HTMLInputElement>(null);
   const sectionRef = useRef<HTMLFieldSetElement>(null);
   const [busy, setBusy] = useState(false);
+  // The photo open in the crop view: the file it is cut from, and the whole upright image to show.
+  const [cropping, setCropping] = useState<{
+    file: File;
+    previous: PhotoCrop | null;
+    image: { url: string; width: number; height: number };
+  } | null>(null);
+  const [applyingCrop, setApplyingCrop] = useState(false);
+
+  // The crop view's image is an object URL of its own; it is released when the view closes.
+  useEffect(() => {
+    if (cropping === null) return;
+    const { url } = cropping.image;
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [cropping]);
+
+  /** Opens the crop view on the chosen photo, or on the stored one when nothing new is chosen. */
+  async function startCrop(): Promise<void> {
+    setBusy(true);
+    onError(null);
+    try {
+      const file =
+        selected !== null
+          ? selected.original
+          : existing !== null
+            ? await fetchStoredPhoto(existing.url)
+            : null;
+      if (file === null) return;
+      const image = await loadForCropping(file);
+      setCropping({ file, previous: selected?.crop ?? null, image });
+    } catch (failure) {
+      onError(failure instanceof PhotoProcessingError ? failure.message : GENERIC_FAILURE);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyCrop(crop: PhotoCrop | null): Promise<void> {
+    if (cropping === null) return;
+    setApplyingCrop(true);
+    onError(null);
+    try {
+      onSelected(await processSelectedFile(cropping.file, crop));
+      setCropping(null);
+    } catch (failure) {
+      onError(failure instanceof PhotoProcessingError ? failure.message : GENERIC_FAILURE);
+      setCropping(null);
+    } finally {
+      setApplyingCrop(false);
+    }
+  }
 
   // "Replace the photo" is a link from the detail view, so the view it opens moves focus to this
   // section rather than to a single button: the legend, the state and both affordances are
@@ -96,10 +152,11 @@ export function PhotoPicker({
 
   let status: string;
   if (selected !== null) {
+    const what = selected.crop === null ? 'New photo' : 'Cropped photo';
     status =
       existing === null
-        ? 'New photo ready. It is stored when you save.'
-        : 'New photo ready. It replaces what is stored when you save.';
+        ? `${what} ready. It is stored when you save.`
+        : `${what} ready. It replaces what is stored when you save.`;
   } else if (existing !== null) {
     status = 'This is the stored photo. Choosing a new one replaces it when you save.';
   } else {
@@ -152,7 +209,11 @@ export function PhotoPicker({
           )}
         </p>
 
-        {selected ? <p className={styles.source}>Chosen file: {selected.sourceName}</p> : null}
+        {selected ? (
+          <p className={styles.source}>
+            {selected.crop === null ? 'Chosen file' : 'Cropped from'}: {selected.sourceName}
+          </p>
+        ) : null}
 
         {hasError ? (
           <p className={styles.error} id={errorId} role="alert">
@@ -178,6 +239,18 @@ export function PhotoPicker({
             <ImageIcon size={18} />
             Choose from library
           </Button>
+          {hasPhoto ? (
+            <Button
+              variant="quiet"
+              disabled={disabled || busy}
+              onClick={() => {
+                void startCrop();
+              }}
+            >
+              <CropIcon size={18} />
+              {selected?.crop ? 'Change crop' : 'Crop'}
+            </Button>
+          ) : null}
           {selected ? (
             <Button variant="quiet" disabled={disabled || busy} onClick={onCleared}>
               {existing === null ? 'Remove this photo' : 'Keep the stored photo'}
@@ -185,6 +258,19 @@ export function PhotoPicker({
           ) : null}
         </div>
       </div>
+
+      <CropDialog
+        open={cropping !== null}
+        image={cropping?.image ?? null}
+        previous={cropping?.previous ?? null}
+        busy={applyingCrop}
+        onCancel={() => {
+          if (!applyingCrop) setCropping(null);
+        }}
+        onApply={(crop) => {
+          void applyCrop(crop);
+        }}
+      />
 
       {/* Real file inputs, driven by the two buttons above so each intention gets its own control
           with its own accessible name. They are never the thing a person tabs to. */}

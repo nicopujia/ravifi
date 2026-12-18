@@ -104,6 +104,7 @@ describe('kit surface', () => {
       'UploadIcon',
       'CopyIcon',
       'ShareIcon',
+      'CropIcon',
       'BellIcon',
       'LinkIcon',
       'SignOutIcon',

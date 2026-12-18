@@ -39,6 +39,18 @@ export interface SelectedPhoto {
   height: number;
   /** The name of the file the user chose, for the "replace photo" affordance. */
   sourceName: string;
+  /** The file this was made from, kept so a crop can be changed without losing quality. */
+  original: File;
+  /** The part of the upright original that was kept, or `null` for the whole photo. */
+  crop: PhotoCrop | null;
+}
+
+/** A rectangle in the pixels of the upright original photo. */
+export interface PhotoCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 /** A file the browser could not decode, or could not re-encode. The form stays unsaved. */
@@ -103,7 +115,10 @@ function createCanvas(width: number, height: number): HTMLCanvasElement {
  *
  * @throws PhotoProcessingError when the file cannot be decoded or the canvas cannot encode it.
  */
-export async function processSelectedFile(file: File): Promise<SelectedPhoto> {
+export async function processSelectedFile(
+  file: File,
+  crop: PhotoCrop | null = null,
+): Promise<SelectedPhoto> {
   const bitmap = await decode(file);
 
   try {
@@ -111,7 +126,20 @@ export async function processSelectedFile(file: File): Promise<SelectedPhoto> {
       throw new PhotoProcessingError('That image has no pixels to store.');
     }
 
-    const size = targetDimensions(bitmap.width, bitmap.height);
+    // The kept part, in upright pixels; the whole photo when nothing is cropped.
+    const region = crop ?? { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
+    if (
+      region.width < 1 ||
+      region.height < 1 ||
+      region.x < 0 ||
+      region.y < 0 ||
+      region.x + region.width > bitmap.width ||
+      region.y + region.height > bitmap.height
+    ) {
+      throw new PhotoProcessingError('That crop falls outside the photo. Try cropping again.');
+    }
+
+    const size = targetDimensions(region.width, region.height);
     const canvas = createCanvas(size.width, size.height);
     const context = canvas.getContext('2d');
     if (!context) {
@@ -121,7 +149,17 @@ export async function processSelectedFile(file: File): Promise<SelectedPhoto> {
     // JPEG has no alpha; a transparent source would otherwise composite against black.
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, size.width, size.height);
-    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    context.drawImage(
+      bitmap,
+      region.x,
+      region.y,
+      region.width,
+      region.height,
+      0,
+      0,
+      size.width,
+      size.height,
+    );
 
     const blob = await encode(canvas);
     if (blob.size === 0) throw new PhotoProcessingError('That image produced an empty file.');
@@ -132,6 +170,8 @@ export async function processSelectedFile(file: File): Promise<SelectedPhoto> {
       width: size.width,
       height: size.height,
       sourceName: file.name,
+      original: file,
+      crop,
     };
   } catch (error) {
     if (error instanceof PhotoProcessingError) throw error;
@@ -139,6 +179,49 @@ export async function processSelectedFile(file: File): Promise<SelectedPhoto> {
   } finally {
     bitmap.close();
   }
+}
+
+/**
+ * The whole upright photo, for the crop view to show, with its size in the same pixels a
+ * {@link PhotoCrop} is measured in. Release `url` with `URL.revokeObjectURL` when done.
+ */
+export async function loadForCropping(
+  file: File,
+): Promise<{ url: string; width: number; height: number }> {
+  const bitmap = await decode(file);
+  try {
+    // Shown no larger than a stored photo; the crop itself is always cut from the full original.
+    const size = targetDimensions(bitmap.width, bitmap.height);
+    const canvas = createCanvas(size.width, size.height);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      throw new PhotoProcessingError('This browser could not open a canvas to show the photo.');
+    }
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size.width, size.height);
+    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    const blob = await encode(canvas);
+    return { url: URL.createObjectURL(blob), width: bitmap.width, height: bitmap.height };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/** The stored photo as a file, so it can be cropped like a newly chosen one. */
+export async function fetchStoredPhoto(url: string): Promise<File> {
+  let response: Response;
+  try {
+    response = await fetch(url, { credentials: 'same-origin' });
+  } catch (error) {
+    throw new PhotoProcessingError('The stored photo could not be loaded. Check your connection.', {
+      cause: error,
+    });
+  }
+  if (!response.ok) {
+    throw new PhotoProcessingError('The stored photo could not be loaded. Try again.');
+  }
+  const blob = await response.blob();
+  return new File([blob], 'the stored photo', { type: blob.type || CANONICAL_MIME_TYPE });
 }
 
 /** Revokes the preview URL. Call it when replacing a selection and when the form unmounts. */

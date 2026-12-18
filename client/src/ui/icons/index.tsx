@@ -211,6 +211,15 @@ export function CopyIcon(props: IconProps): ReactElement {
   );
 }
 
+export function CropIcon(props: IconProps): ReactElement {
+  return (
+    <Icon {...props}>
+      <path d="M6 3v13a2 2 0 0 0 2 2h13" />
+      <path d="M3 6h13a2 2 0 0 1 2 2v13" />
+    </Icon>
+  );
+}
+
 export function ShareIcon(props: IconProps): ReactElement {
   return (
     <Icon {...props}>
