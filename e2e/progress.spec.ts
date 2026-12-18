@@ -87,6 +87,63 @@ test.describe('the progress views', () => {
     await expect(changes).toContainText('0:00');
   });
 
+  test('share hands a picture of the two photos to the share sheet', async ({ page }) => {
+    // Headless browsers have no share sheet, so this stands in for the phone's: it accepts any
+    // picture and records what it was given.
+    await page.addInitScript(() => {
+      const shared: { name: string; type: string; width: number; height: number }[] = [];
+      Object.assign(window, { sharedFiles: shared });
+      Object.defineProperty(navigator, 'canShare', {
+        configurable: true,
+        value: (data: ShareData) => (data.files?.length ?? 0) > 0,
+      });
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: ShareData) => {
+          for (const file of data.files ?? []) {
+            const bitmap = await createImageBitmap(file);
+            shared.push({ name: file.name, type: file.type, width: bitmap.width, height: bitmap.height });
+          }
+        },
+      });
+    });
+    await page.goto('/compare');
+
+    const share = page.getByRole('button', { name: 'Share' });
+    await expect(share).toBeEnabled();
+    await share.click();
+
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { sharedFiles: unknown[] }).sharedFiles))
+      .toHaveLength(1);
+    const [file] = await page.evaluate(
+      () =>
+        (window as unknown as {
+          sharedFiles: { name: string; type: string; width: number; height: number }[];
+        }).sharedFiles,
+    );
+    if (file === undefined) throw new Error('nothing was shared');
+    expect(file.name).toBe(`ravifi-${EARLIER.date}-vs-${LATER.date}.jpg`);
+    expect(file.type).toBe('image/jpeg');
+    // Two photo columns side by side: wider than one column, and taller than the caption alone.
+    expect(file.width).toBeGreaterThan(2000);
+    expect(file.height).toBeGreaterThan(1000);
+  });
+
+  test('without a share sheet the button saves the picture instead', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+    });
+    await page.goto('/compare');
+
+    const save = page.getByRole('button', { name: 'Save picture' });
+    await expect(save).toBeEnabled();
+    const download = page.waitForEvent('download');
+    await save.click();
+    expect((await download).suggestedFilename()).toBe(`ravifi-${EARLIER.date}-vs-${LATER.date}.jpg`);
+    await expect(page.getByText('The picture was saved to your downloads.')).toBeVisible();
+  });
+
   test('charts expose every point to the keyboard', async ({ page }) => {
     await page.goto('/charts');
     await expect(page.getByRole('heading', { name: 'Charts', level: 1 })).toBeVisible();

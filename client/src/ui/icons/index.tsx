@@ -211,6 +211,16 @@ export function CopyIcon(props: IconProps): ReactElement {
   );
 }
 
+export function ShareIcon(props: IconProps): ReactElement {
+  return (
+    <Icon {...props}>
+      <path d="M12 15V4" />
+      <path d="M8 7.5L12 3.5l4 4" />
+      <path d="M8.5 10.5H6a1 1 0 0 0-1 1V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8.5a1 1 0 0 0-1-1h-2.5" />
+    </Icon>
+  );
+}
+
 export function BellIcon(props: IconProps): ReactElement {
   return (
     <Icon {...props}>

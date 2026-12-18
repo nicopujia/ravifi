@@ -49,6 +49,7 @@ import {
   filledMetrics,
 } from '../timeline/snapshotMetrics';
 import { hasPhoto, type PhotoSnapshot } from '../timeline/photoEntries';
+import { ShareComparisonButton } from './ShareComparisonButton';
 import styles from './CompareView.module.css';
 
 interface Selection {
@@ -234,7 +235,10 @@ export function CompareView(): ReactElement {
 
   return (
     <section className={styles.page} style={sharedRatio(earlier, later)}>
-      <h1 className={styles.title}>Compare</h1>
+      <div className={styles.header}>
+        <h1 className={styles.title}>Compare</h1>
+        <ShareComparisonButton earlier={earlier} later={later} />
+      </div>
 
       {singlePhoto ? (
         <Banner kind="info" title="Only one photo so far">

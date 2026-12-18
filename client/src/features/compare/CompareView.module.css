@@ -14,6 +14,33 @@
   font-size: var(--font-size-xl);
 }
 
+/* The title and the Share button share one line; the button's message wraps under it. */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.shareStatus {
+  max-inline-size: 20rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: end;
+}
+
+.shareStatus:empty {
+  display: none;
+}
+
 .comparison {
   display: flex;
   flex-direction: column;

@@ -73,11 +73,19 @@ describe('CompareView', () => {
     expect(count(html, 'src="/api/photos/2025-06-01"')).toBe(2);
   });
 
+  it('offers a Share button for the photos, to the owner and to a public viewer', () => {
+    const snapshots = [entry('2025-06-01', true), entry('2026-03-09', true)];
+    for (const kind of ['owner', 'public'] as const) {
+      expect(render(snapshots, kind)).toMatch(/<button[^>]*>.*Share<\/span><\/button>/);
+    }
+  });
+
   it('compares nothing when no entry has a photo', () => {
     for (const snapshots of [[], [entry('2025-01-01', false), entry('2026-01-01', false)]]) {
       const html = render(snapshots);
       expect(html).toContain('No photos to compare yet');
       expect(html).not.toContain('<select');
+      expect(html).not.toContain('Share');
     }
   });
 });
