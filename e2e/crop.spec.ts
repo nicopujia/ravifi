@@ -70,6 +70,25 @@ test.describe('cropping a photo', () => {
     expect(stored.w).toBe(w);
   });
 
+  test('dragging across a whole, uncropped photo draws a new box', async ({ page }) => {
+    await page.goto('/snapshots/new');
+    await page.locator('input[type="file"]').nth(1).setInputFiles(await fixturePhotoPath(1200, 1600, 6));
+    await page.getByRole('button', { name: 'Crop', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Crop photo' });
+    await dialog.getByRole('button', { name: 'Free' }).click();
+    await expect(dialog.getByRole('status')).toContainText('the whole photo');
+
+    const stage = await dialog.getByRole('img', { name: 'The photo being cropped' }).boundingBox();
+    if (stage === null) throw new Error('the photo has no size');
+    // From the middle to near the bottom-right: the new box is about a quarter of the photo.
+    await dragBy(page, stage.x + stage.width / 2, stage.y + stage.height / 2, stage.width * 0.45, stage.height * 0.45);
+    const text = (await dialog.getByRole('status').innerText()).match(/(\d+) × (\d+)/);
+    expect(Number(text?.[1])).toBeGreaterThan(450);
+    expect(Number(text?.[1])).toBeLessThan(600);
+    expect(Number(text?.[2])).toBeGreaterThan(600);
+    expect(Number(text?.[2])).toBeLessThan(800);
+  });
+
   test('a stored photo can be cropped later from its edit page, and the shape is remembered', async ({ page }) => {
     await page.goto('/snapshots/new');
     await page.locator('input[type="file"]').nth(1).setInputFiles(await fixturePhotoPath(1200, 1600, 4));

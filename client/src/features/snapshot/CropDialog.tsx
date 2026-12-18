@@ -129,7 +129,9 @@ export function CropDialog({ open, image, previous, busy = false, onCancel, onAp
     const handle = target.closest<HTMLElement>('[data-crop]')?.dataset.crop;
     const { scale, left, top } = measured;
 
-    if (handle === 'move') {
+    // While the box still covers the whole photo there is nothing to move, so a drag inside it
+    // draws a new box instead.
+    if (handle === 'move' && !isWholePhoto(rect, bounds)) {
       dragRef.current = { mode: 'move', startX: event.clientX, startY: event.clientY, rect, scale };
     } else if (handle === 'nw' || handle === 'ne' || handle === 'sw' || handle === 'se') {
       dragRef.current = { mode: 'corner', corner: handle, startX: event.clientX, startY: event.clientY, rect, scale };
