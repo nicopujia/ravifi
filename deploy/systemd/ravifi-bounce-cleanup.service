@@ -1,0 +1,9 @@
+[Unit]
+Description=Move Ravifi bounce notices from the iCloud inbox to Trash
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /home/nico/projects/ravifi/deploy/scripts/trash-bounces.py
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ravifi-bounce-cleanup
